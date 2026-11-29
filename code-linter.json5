@@ -1,0 +1,25 @@
+{
+  "files": [
+    "**/*.ets",
+    "**/*.ts"
+  ],
+  "ignore": [
+    "**/src/ohosTest/**/*",
+    "**/src/test/**/*",
+    "**/build/**/*",
+    "**/node_modules/**/*",
+    "**/oh_modules/**/*"
+  ],
+  "ruleSet": [
+    "plugin:@correctness/recommended",
+    "plugin:@performance/recommended",
+    "plugin:@security/recommended",
+    "plugin:@compatibility/recommended",
+    "plugin:@typescript-eslint/recommended"
+  ],
+  "rules": {
+    // 项目里 @StorageLink + @Watch 的版本号变量是官方推荐的「外部变更 → 局部刷新」写法，
+    // 它们本来就不参与 build，这条规则在这里是误报，降级成 warn 保留可见性。
+    "@performance/state-variable-usage-in-ui-format-check": "warn"
+  }
+}

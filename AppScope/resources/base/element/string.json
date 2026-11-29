@@ -1,0 +1,12 @@
+{
+  "string": [
+    {
+      "name": "app_name",
+      "value": "Memo酒馆"
+    },
+    {
+      "name": "app_description",
+      "value": "个人信息库与AI记忆助手"
+    }
+  ]
+}

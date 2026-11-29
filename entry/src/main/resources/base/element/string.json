@@ -1,0 +1,21 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Memo酒馆主模块"
+    },
+    {
+      "name": "entry_ability_desc",
+      "value": "Memo酒馆",
+      "attributes": []
+    },
+    {
+      "name": "entry_ability_label",
+      "value": "Memo酒馆"
+    },
+    {
+      "name": "mic_reason",
+      "value": "用于语音对话，将你的语音识别为文字"
+    }
+  ]
+}

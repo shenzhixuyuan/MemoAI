@@ -1,0 +1,48 @@
+[2026-11-29T12:34:47.501] [DEBUG] debug-file - worker[2] has one work done.
+[2026-11-29T12:34:47.594] [DEBUG] debug-file - Executing task :entry:default@PackageHap
+[2026-11-29T12:34:47.532] [DEBUG] debug-file - default@CompileArkTS work[0] done.
+[2026-11-29T12:34:47.602] [DEBUG] debug-file - entry:default@PackageHap is not up-to-date, since the input file 'D:\Documents\WorkBuddy_Workspace\MemoryMate\entry\build\default\intermediates\res\default\module.json' has been changed.
+[2026-11-29T12:34:47.534] [INFO] debug-file - Finished :entry:default@CompileArkTS... after 55 s 596 ms 
+[2026-11-29T12:34:47.603] [DEBUG] debug-file - Incremental task entry:default@PackageHap pre-execution cost: 5 ms .
+[2026-11-29T12:34:47.537] [DEBUG] debug-file - Executing task :entry:default@GeneratePkgModuleJson
+[2026-11-29T12:34:47.605] [DEBUG] debug-file - Use tool [D:\Dev _Environment\DevEco_Studio\DevEco Studio\sdk\default\openharmony\toolchains\lib\app_packing_tool.jar]
+ [
+  'java',
+  '-Dfile.encoding=GBK',
+  '-jar',
+  'D:\\Dev _Environment\\DevEco_Studio\\DevEco Studio\\sdk\\default\\openharmony\\toolchains\\lib\\app_packing_tool.jar',
+  '--mode',
+  'hap',
+  '--force',
+  'true',
+  '--lib-path',
+  'D:\\Documents\\WorkBuddy_Workspace\\MemoryMate\\entry\\build\\default\\intermediates\\stripped_native_libs\\default',
+  '--json-path',
+  'D:\\Documents\\WorkBuddy_Workspace\\MemoryMate\\entry\\build\\default\\intermediates\\package\\default\\module.json',
+  '--resources-path',
+  'D:\\Documents\\WorkBuddy_Workspace\\MemoryMate\\entry\\build\\default\\intermediates\\res\\default\\resources',
+  '--index-path',
+  'D:\\Documents\\WorkBuddy_Workspace\\MemoryMate\\entry\\build\\default\\intermediates\\res\\default\\resources.index',
+  '--pack-info-path',
+  'D:\\Documents\\WorkBuddy_Workspace\\MemoryMate\\entry\\build\\default\\outputs\\default\\pack.info',
+  '--out-path',
+  'D:\\Documents\\WorkBuddy_Workspace\\MemoryMate\\entry\\build\\default\\outputs\\default\\entry-default-unsigned.hap',
+  '--ets-path',
+  'D:\\Documents\\WorkBuddy_Workspace\\MemoryMate\\entry\\build\\default\\intermediates\\loader_out\\default\\ets',
+  '--pkg-context-path',
+  'D:\\Documents\\WorkBuddy_Workspace\\MemoryMate\\entry\\build\\default\\intermediates\\loader\\default\\pkgContextInfo.json'
+]
+[2026-11-29T12:34:47.537] [DEBUG] debug-file - File: 'D:\Documents\WorkBuddy_Workspace\MemoryMate\entry\build\default\intermediates\preload\default\preload.json' from 'preloadSoJsonPath' is not exists, just ignore.
+[2026-11-29T12:34:47.538] [DEBUG] debug-file - Error occurs while handling @Input 'shouldDeduplicateHar': The "data" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received undefined
+[2026-11-29T12:34:47.538] [DEBUG] debug-file - Task 'entry:default@GeneratePkgModuleJson' cost while wrapping incremental declarations: 2 ms 
+[2026-11-29T12:34:47.539] [DEBUG] debug-file - entry:default@GeneratePkgModuleJson is not up-to-date, since the input file 'D:\Documents\WorkBuddy_Workspace\MemoryMate\entry\build\default\intermediates\res\default\module.json' has been changed.
+[2026-11-29T12:34:47.539] [DEBUG] debug-file - Incremental task entry:default@GeneratePkgModuleJson pre-execution cost: 1 ms .
+[2026-11-29T12:34:47.575] [DEBUG] debug-file - entry : default@GeneratePkgModuleJson cost memory 0.1771240234375
+[2026-11-29T12:34:47.575] [DEBUG] debug-file - runTaskFromQueue task cost before running: 1 min 43 s 716 ms 
+[2026-11-29T12:34:47.575] [INFO] debug-file - Finished :entry:default@GeneratePkgModuleJson... after 39 ms 
+[2026-11-29T12:34:47.577] [DEBUG] debug-file - Executing task :entry:default@ProcessCompiledResources
+[2026-11-29T12:34:47.577] [DEBUG] debug-file - File: 'D:\Documents\WorkBuddy_Workspace\MemoryMate\entry\build\default\intermediates\preload\default\preload.json' from 'preloadSoJsonPath' is not exists, just ignore.
+[2026-11-29T12:34:47.578] [DEBUG] debug-file - Task 'entry:default@ProcessCompiledResources' cost while wrapping incremental declarations: 1 ms 
+[2026-11-29T12:34:47.579] [DEBUG] debug-file - entry : default@ProcessCompiledResources cost memory 0.047515869140625
+[2026-11-29T12:34:47.580] [DEBUG] debug-file - runTaskFromQueue task cost before running: 1 min 43 s 721 ms 
+[2026-11-29T12:34:47.580] [INFO] debug-file - Finished :entry:default@ProcessCompiledResources... after 3 ms 
