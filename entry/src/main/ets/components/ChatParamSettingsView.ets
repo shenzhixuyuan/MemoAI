@@ -220,7 +220,7 @@ export struct ChatParamSettingsView {
           .fontSize(uiFont(11)).fontColor('#B3B3B3').lineHeight(uiFont(17))
           .width('100%').padding({ top: 2, left: 4, right: 4 })
       }
-      .width('100%').padding({ left: 16, right: 16, top: 4, bottom: 16 })
+      .width('100%')
       .alignItems(HorizontalAlign.Start)
     }
     .width('100%')

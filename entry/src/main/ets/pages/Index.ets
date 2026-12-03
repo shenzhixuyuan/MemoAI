@@ -13,6 +13,8 @@ struct Index {
   private controller: TabsController = new TabsController();
 
   @StorageLink('interfaceFont') interfaceFont: string = '';
+  /** 其它页面请求切 Tab（如对话空态点「去配置」）：写目标下标，这里消费后复位 */
+  @StorageLink('navTab') @Watch('onNavTab') navTab: number = -1;
 
   aboutToAppear(): void {
     backNav.setActive('chat');
@@ -35,6 +37,15 @@ struct Index {
   onBackPress(): boolean {
     backNav.pop();
     return true;
+  }
+
+  /** 外部请求切 Tab：消费后复位成 -1，避免下次进入时被重复触发 */
+  onNavTab(): void {
+    const target: number = this.navTab;
+    this.navTab = -1;
+    if (target >= 0 && target !== this.currentTab) {
+      this.switchTab(target);
+    }
   }
 
   private switchTab(index: number): void {

@@ -17,13 +17,15 @@ export struct ProviderSettingsView {
   @State selectedModel: string = '';
   @State hint: string = '';
   private dao: ProviderDao = new ProviderDao();
+  /** 详情页开合上报给外层标题栏：标题随「列表 / 新增 / 编辑」切换 */
+  onDetailChange: (open: boolean, editing: boolean) => void = (): void => {};
 
   aboutToAppear(): void {
     this.refresh();
     // 服务商详情子页：返回键先关详情
     backNav.register('providerDetail', (): boolean => {
       if (this.showDetail) {
-        this.showDetail = false;
+        this.setDetail(false, false);
         return true;
       }
       return false;
@@ -32,6 +34,11 @@ export struct ProviderSettingsView {
 
   aboutToDisappear(): void {
     backNav.unregister('providerDetail');
+  }
+
+  private setDetail(open: boolean, editing: boolean): void {
+    this.showDetail = open;
+    this.onDetailChange(open, editing);
   }
 
   private async refresh(): Promise<void> {
@@ -46,7 +53,7 @@ export struct ProviderSettingsView {
     this.apiKey = '';
     this.selectedModel = '';
     this.hint = '';
-    this.showDetail = true;
+    this.setDetail(true, false);
   }
 
   private openEdit(p: Provider): void {
@@ -56,7 +63,7 @@ export struct ProviderSettingsView {
     this.apiKey = p.apiKey;
     this.selectedModel = p.selectedModel;
     this.hint = '';
-    this.showDetail = true;
+    this.setDetail(true, true);
   }
 
   private async save(): Promise<void> {
@@ -85,7 +92,7 @@ export struct ProviderSettingsView {
     } else {
       await this.dao.insert(item);
     }
-    this.showDetail = false;
+    this.setDetail(false, false);
     await this.refresh();
     this.getUIContext().getPromptAction().showToast({ message: '已保存' });
   }
@@ -144,7 +151,8 @@ export struct ProviderSettingsView {
 
   @Builder
   listPage() {
-    Column({ space: 14 }) {
+    // 卡片间距 12 与其它设置子页一致（原来是 14，比全站松一档）
+    Column({ space: 12 }) {
       ForEach(this.providers, (p: Provider, index: number) => {
         this.providerCard(p)
       }, (p: Provider, index: number) => String(p.id ?? index) + '_' + p.isEnabled + '_' + p.name + '_' + p.selectedModel + '_' + p.baseUrl)
@@ -166,14 +174,12 @@ export struct ProviderSettingsView {
   @Builder
   detailPage() {
     Column({ space: 12 }) {
-      Row({ space: 8 }) {
-        Text('‹').fontSize(26).fontColor('#059669').width(24).height(34)
-          .textAlign(TextAlign.Center)
-          .onClick((): void => { this.showDetail = false; })
-        Text(this.editingId > 0 ? '编辑服务商' : '添加服务商')
-          .fontSize(18).fontWeight(FontWeight.Medium).letterSpacing(0.6).fontColor('#232323')
-      }
-      .width('100%').margin({ bottom: 4 })
+      // 标题栏统一由外层提供（‹ 返回 + 编辑/添加服务商），这里不再叠第二层返回箭头：
+      // 旧版「‹ 服务商管理 / ‹ 编辑服务商」两级标题压在一起，既占高度信息也重复。
+      Text(this.editingId > 0
+        ? '改完点保存即刻生效。密钥只存在本机，不会上传到别处。'
+        : '填好名称、接口地址和 Key 就能开始对话。密钥只存在本机，不会上传到别处。')
+        .fontSize(12).fontColor('#8C8C8C').lineHeight(18).width('100%')
 
       Column({ space: 14 }) {
         Column({ space: 6 }) {

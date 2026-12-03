@@ -499,3 +499,86 @@ node "D:/Dev _Environment/DevEco_Studio/DevEco Studio/plugins/codelinter/run/ind
 
 ### 18.4 我的记忆
 - 正文 `maxLines(2)` + Ellipsis（原 3 行），完整内容在编辑页。
+
+## 十九、品牌改名 MemoAI + 关于页 + 空态指引（2026-11-29 夜）
+
+### 19.1 改名范围（只改展示名，不动 bundleName）
+- `AppScope/resources/base/element/string.json`：`app_name` → **MemoAI**，`app_description` → 「会记住你的 AI 伙伴」。
+- `entry/src/main/resources/base/element/string.json`：`module_desc` / `entry_ability_desc` / `entry_ability_label` → MemoAI。
+- 界面：设置页页脚「MemoAI · 数据默认仅存本机」；`LlmService` 的 system prompt 里「你是「MemoAI」里的私人 AI 助手」。
+- **`bundleName` 保持 `com.workbuddy.memorymate`**：改它等于换一个应用，装机数据、签名与设备授权全部重来，没有任何好处。
+
+### 19.2 关于页 = 独立子页（不是设置首页的一个分组）
+- 设置页「关于」分组只剩一行 `SettingRow({ icon:'robot', title:'关于', subtitle:'MemoAI' })` → `panel='about'`。
+- `components/AboutView.ets`：品牌头（`ic_robot_hero.svg` 84vp + MemoAI + 一句话 + 版本胶囊）+ 两行入口（开源许可 / 开源仓库）+ 页脚隐私说明。
+- 版本号仍来自 `bundleManager.getBundleInfoForSelfSync(...).versionName`，由 SettingsView 读好后用 `@Prop` 传入，AboutView 自己不碰系统接口。
+- **仓库点击用系统浏览器打开**：`Want{ action:'ohos.want.action.viewData', entities:['entity.system.browsable'], uri: REPO_URL }` + `getUIContext().getHostContext()` 转 `UIAbilityContext.startAbility()`；失败只弹 Toast，不阻断页面。
+- 返回层级：`licenseFrom` 记住许可页来源。`关于 → 开源许可` 返回落在「关于」，设置首页 → 许可 返回落在设置首页。
+
+### 19.3 子页的对外入口（空态「去配置」）
+- 对话页空态在没配 Key 时给「去配置」：写 `AppStorage('settingsPanel','providers')` + `AppStorage('navTab',2)`。
+- `Index` 用 `@StorageLink('navTab') @Watch('onNavTab')` 消费后立刻复位 `-1`；`SettingsView` 用 `@StorageLink('settingsPanel') @Watch('onExternalPanel')` 打开对应子页再清空。**两个 key 都必须「消费即清」**，否则下次进页面会被重复触发。
+
+### 19.4 聊天空态：给操作指引，不给一句空话
+- 结构：AI 头像 → 「和「昵称」聊点什么」→ 「说过的会记住，下次不用重复」→ 3 行 tips 卡片 → 「对话、记忆与便签只存本机」。
+- 三行 tips：配 Key（已配显示灰标「已配置」，未配显示绿标「去配置」且整行可点）/ 长按说话 / 记忆与便签注入。
+- `historyLoaded` 门闩：`listRecent(40)` 没回来之前不渲染空态，否则冷启会先闪一下操作指引再跳出历史消息。
+
+### 19.5 坑：实心 SVG 的 colorFilter 不生效（真机实测）
+- `ic_*_fill.svg`（根节点 `fill="#000000" stroke="none"`）经 `LineIcon` 着色后**仍是纯黑**，采样 (0,0,0)；同结构的描边图标（`fill="none" stroke="#000000"`）着色正常（#059669）。
+- 结论：**新写的界面一律用线性图标**（`filled: false`）。~~设置页存量实心图标目前是黑色，属已知遗留~~
+  → 已在第二十章 20.3 收口：`SettingRow` 全部改为线性，设置页不再出现黑色实心块。
+
+### 19.6 「有没有配 Key」只能问当前服务商
+- 空态「已配置 / 去配置」的判断必须走 `ProviderDao.getEnabled().apiKey`（与 `LlmService.resolveActiveConfig` 同一条路）。
+- **不要用 `ConfigService.isConfigured()`**：多服务商改造后它读的 `apiKey` / `endpoint` 是旧单服务商字段，常年为空 → 明明能聊天却显示「去配置」。
+
+## 二十、设置页间距规范 + 线性图标收口 + 步进器卡片化（2026-12-03）
+
+### 20.1 设置页统一间距（子页只写内容，不写壳）
+之前每个子页各写各的内边距，`top` 出现 4 / 8 / 12 三种，左右还有 **双份 16**（SettingsView 给一次、子组件再给一次），
+「对话命令速查」「播放音色」的卡片明显比「服务商管理」窄一圈。现在收口到一处：
+
+| 位置 | 值 |
+|---|---|
+| 页面左右边距 | 16 |
+| 标题栏 → 首张卡片 | 16 |
+| 卡片 → 卡片 | 12 |
+| 卡片内边距 | 16 |
+| 卡片内行最小高度 | 46 |
+| 底部留白 | 104（避开悬浮导航 68 + 24 + 12） |
+
+- **规范只写在 `SettingsView` 的子页容器里**：`Scroll > Column` 用 `padding({left:16,right:16,top:16,bottom:104})`。
+- 子组件（`CommandHelpView` / `VoiceSettingsView` / `AppearanceSettingsView` / `AvatarSettingsView` /
+  `ChatParamSettingsView` / `ProviderSettingsView`）**不再自带左右 padding、不再自带顶部 padding、不再自带底部 104**。
+- 子组件也**不要再套 `Scroll`**：外层已经有 Scroll，双层滚动会互相抢手势（`AppearanceSettingsView`、
+  `VoiceSettingsView` 原来各嵌一层，已移除）。Scroll 的子节点上也不要写 `layoutWeight(1)`。
+- 例外：`LicenseView` / `WebDavView` 自带白卡外观的，卡片内边距留在自己身上（16），外层只给 `#FFFFFF + radius 16 + shadow`，
+  避免双层 padding。`WebDavView` 就是这么处理的。
+
+### 20.2 标题栏只有一层（服务商详情页去掉自绘标题）
+- 旧版进入「编辑服务商」时是 `‹ 服务商管理` 叠 `‹ 编辑服务商`，两级返回箭头 + 两级标题压在一起。
+- 现在详情页**不再自绘标题行**，只留一段功能介绍文字（新增/编辑两套文案）；标题由 `SettingsView` 的标题栏统一给。
+- 子页把开合状态回调给外层：`ProviderSettingsView({ onDetailChange: (open, editing) => {...} })`，
+  `SettingsView` 用 `@State providerDetailOpen / providerEditing` 决定 `panelTitle()` 返回「服务商管理 / 编辑服务商 / 添加服务商」。
+- **标题栏的 ‹ 也要能先关详情**：`goBackPanel()` 里先 `backNav.popFor('providerDetail')`，返回 true 就只关详情，
+  再点一次才退出整个面板。只加标题不加这条，用户点 ‹ 会一步跳回设置首页。
+
+### 20.3 设置页图标全部改线性（关闭 19.5 的遗留）
+- `SettingRow` 的 `LineIcon` 从 `filled: true` 改为 `filled: false`。
+- 依据：`ic_*_fill.svg` 的 `colorFilter` 实测不生效（纯黑），而 `ic_note / ic_person / ic_cloud / ic_database`
+  都是 `fill="none" stroke="#000000"`，与已验证正常的 `ic_palette / ic_robot` 同构，能稳定染成 `#059669`。
+- 效果：「对话命令速查 / 我的记忆 / WebDAV 同步 / 头像设置」与「外观设置 / 关于」同一套绿色线性语言。
+- 仍保留实心的地方（不要再改）：聊天页头像小标 `person fill`、停止按钮 `stop fill`、头像设置的大占位图 —— 这些是图形本体，不是列表图标。
+
+### 20.4 步进器改「卡片式」（与 SegmentedControl 同构）
+- `StepperRow` 外框改成和 `SegmentedControl` 完全一样：`height 36 / padding 3 / bg #FFFFFF / radius 10 / border 1 #E5E5E5`。
+- `±` 变成框内的 34×28 圆角键（`#F2F6F4`，按下 `#E4EDE8`），到边界时变 `#FBFCFC` + 字色 `#CFCFCF` 且不可点。
+- 中间数值最小宽 56，`+` 不再被数字长度推着走。
+- **`±` 键必须是独立 `@Component`（`StepperKey`），不能是 `@Builder`**：`@Builder` 参数按值传递，
+  到达边界时 `canMinus/canPlus` 变了子树不重刷，按钮不会变灰（和 SettingsKit 里那条老坑同因）。
+- 属性名**不能叫 `enabled`**：与 `CustomComponent` 基类的 `enabled()` 冲突，编译报 10505001。改叫 `active`。
+
+### 20.5 对话命令速查文案
+- 「记住…」示例改为：「记住我喜欢简洁的回复，回复内容不超过30字」。
+- 删掉后半句「不用等 AI 回复」（示例里已经在教怎么写约束，这句说明是多余的）。

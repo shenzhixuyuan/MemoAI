@@ -63,10 +63,36 @@ struct FontValueRow {
   }
 }
 
+/** 步进器里的 ± 圆角键。必须是独立 @Component：@Builder 参数按值传递，
+ *  到达边界时 canMinus/canPlus 变化不会重刷子树，按钮就不会变灰。 */
+@Component
+struct StepperKey {
+  // 属性名不能叫 enabled：与 CustomComponent 基类的 enabled() 冲突（10505001）
+  @Prop sign: string = '-';
+  @Prop active: boolean = true;
+  onTap: () => void = (): void => {};
+
+  build() {
+    Row() {
+      Text(this.sign).fontSize(19).fontColor(this.active ? '#2E5F43' : '#CFCFCF')
+    }
+    .width(34).height(28).justifyContent(FlexAlign.Center)
+    .borderRadius(8)
+    .backgroundColor(this.active ? '#F2F6F4' : '#FBFCFC')
+    .stateStyles({ pressed: { .backgroundColor(this.active ? '#E4EDE8' : '#FBFCFC') } })
+    .onClick((): void => {
+      if (this.active) { this.onTap(); }
+    })
+  }
+}
+
 /**
  * 数值步进行：左标签 + 右侧 [- 数值 +]。
- * 中间数值固定最小宽度、居中对齐，点 ± 时数字变化不会把按钮推来推去。
- * 到边界时对应按钮变灰且不可点（不再点一下毫无反应）。
+ *
+ * 2026-12-03 修订：步进器改为「卡片式」——外框和同页的 SegmentedControl 完全同构
+ * （白底 / 1vp #E5E5E5 描边 / 10vp 圆角 / 3vp 内边距），± 变成框内的浅色圆角键，
+ * 不再是三个各自独立的灰块，和「显示模式」「列表视图」这些控件看起来是同一套语言。
+ * 中间数值固定最小宽度、居中，点 ± 时数字变化不会把按钮推来推去。
  */
 @Component
 struct StepperRow {
@@ -82,15 +108,11 @@ struct StepperRow {
     Row({ space: 8 }) {
       Text(this.label).fontSize(uiFont(14)).fontColor('#232323').layoutWeight(1).maxLines(1)
 
-      Row({ space: 4 }) {
-        Row() {
-          Text('-').fontSize(20).fontColor(this.canMinus ? '#2E5F43' : '#CFCFCF')
-        }
-        .width(34).height(32).justifyContent(FlexAlign.Center)
-        .borderRadius(9)
-        .backgroundColor(this.canMinus ? '#F0F4F2' : '#FAFAFA')
-        .onClick((): void => {
-          if (this.canMinus) { this.onMinus(); }
+      // 外框：与 SegmentedControl 同一套卡片式外壳
+      Row({ space: 2 }) {
+        StepperKey({
+          sign: '-', active: this.canMinus,
+          onTap: (): void => { this.onMinus(); }
         })
 
         Row({ space: 1 }) {
@@ -101,23 +123,23 @@ struct StepperRow {
             Text(this.unit).fontSize(uiFont(10)).fontColor('#9A9A9A')
           }
         }
-        .constraintSize({ minWidth: 62 })
-        .height(32)
+        .constraintSize({ minWidth: 56 })
+        .height(28)
         .justifyContent(FlexAlign.Center)
         .alignItems(VerticalAlign.Center)
 
-        Row() {
-          Text('+').fontSize(20).fontColor(this.canPlus ? '#2E5F43' : '#CFCFCF')
-        }
-        .width(34).height(32).justifyContent(FlexAlign.Center)
-        .borderRadius(9)
-        .backgroundColor(this.canPlus ? '#F0F4F2' : '#FAFAFA')
-        .onClick((): void => {
-          if (this.canPlus) { this.onPlus(); }
+        StepperKey({
+          sign: '+', active: this.canPlus,
+          onTap: (): void => { this.onPlus(); }
         })
       }
       .alignItems(VerticalAlign.Center)
       .flexShrink(0)
+      .height(36)
+      .padding(3)
+      .backgroundColor('#FFFFFF')
+      .borderRadius(10)
+      .border({ width: 1, color: '#E5E5E5' })
     }
     .width('100%').constraintSize({ minHeight: 46 })
     .padding({ left: 16, right: 16, top: 5, bottom: 5 })
@@ -306,11 +328,11 @@ export struct AppearanceSettingsView {
   }
 
   build() {
+    // 外层 SettingsView 已提供 Scroll 与统一页边距（16 / 16 / 16 / 104），
+    // 这里不再嵌套 Scroll、不再自带背景色和左右 padding。
     Column() {
-      Scroll() {
-        Column() {
-          Column() {
-            SettingsSectionTitle({ title: '界面', accent: true })
+      Column() {
+        SettingsSectionTitle({ title: '界面', accent: true })
             OptionRow({
               label: '显示模式', labelSize: uiFont(14), options: ['system', 'light', 'dark'],
               labels: ['跟随系统', '浅色', '深色'], selected: this.config.displayMode,
@@ -380,12 +402,7 @@ export struct AppearanceSettingsView {
             '字号 / 字体 / 行距同时作用于聊天气泡、便签正文和我的记忆，「我的」页界面文字跟随字号缩放。导入的字体仅保存在本机。')
             .fontSize(uiFont(12)).fontColor('#8C8C8C').lineHeight(uiFont(18))
             .width('100%').padding({ top: 12 })
-        }
-        .width('100%').padding({ left: 16, right: 16, top: 8, bottom: 104 })
       }
-      .width('100%').layoutWeight(1).align(Alignment.Top)
+      .width('100%')
     }
-    .width('100%').height('100%')
-    .backgroundColor('#F5F7F6')
   }
-}

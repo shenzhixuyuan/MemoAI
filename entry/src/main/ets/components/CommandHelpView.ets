@@ -25,7 +25,7 @@ export struct CommandHelpView {
       Column() {
         SettingsSectionTitle({ title: '在对话句首使用命令' })
         this.commandRow('记住… / 记一下… / 记下来…',
-          '例如「记住我喜欢简洁的回复」，会直接写进「我的记忆」，不用等 AI 回复。')
+          '例如「记住我喜欢简洁的回复，回复内容不超过30字」，会直接写进「我的记忆」。')
         SettingsDivider()
         this.commandRow('查看记忆 / 你记住了什么 / 记忆列表 / /memory',
           '在对话里列出已记住的全部事实。')
@@ -43,10 +43,10 @@ export struct CommandHelpView {
 
       Text('命令要放在句首、直接发在输入框里；只有 /memory 需要加斜杠。')
         .fontSize(12).fontColor('#8C8C8C').lineHeight(18)
-        .width('100%').padding({ left: 4, right: 4, top: 10 })
+        .width('100%').padding({ left: 4, right: 4, top: 12 })
     }
     .width('100%')
-    .padding({ left: 16, right: 16, top: 12, bottom: 104 })
+    // 页边距 / 顶部距离 / 底部留白统一由 SettingsView 的子页容器提供
     .alignItems(HorizontalAlign.Start)
   }
 }

@@ -1,4 +1,4 @@
-# 记忆伙伴（MemoryMate）
+# MemoAI（MemoryMate）
 
 鸿蒙原生（HarmonyOS / API 26）个人信息库 + AI 语音对话 + 长久记忆 APP 的可运行起步工程。
 

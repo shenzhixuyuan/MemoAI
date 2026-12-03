@@ -54,7 +54,6 @@ export class CommandHelpView extends ViewPU {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Column.create();
             Column.width('100%');
-            Column.padding({ left: 16, right: 16, top: 12, bottom: 104 });
             Column.alignItems(HorizontalAlign.Start);
         }, Column);
         this.observeComponentCreation2((elmtId, isInitialRender) => {
@@ -84,7 +83,7 @@ export class CommandHelpView extends ViewPU {
                 }
             }, { name: "SettingsSectionTitle" });
         }
-        this.commandRow.bind(this)('记住… / 记一下… / 记下来…', '例如「记住我喜欢简洁的回复」，会直接写进「我的记忆」，不用等 AI 回复。');
+        this.commandRow.bind(this)('记住… / 记一下… / 记下来…', '例如「记住我喜欢简洁的回复，回复内容不超过30字」，会直接写进「我的记忆」。');
         {
             this.observeComponentCreation2((elmtId, isInitialRender) => {
                 if (isInitialRender) {
@@ -140,7 +139,7 @@ export class CommandHelpView extends ViewPU {
             Text.fontColor('#8C8C8C');
             Text.lineHeight(18);
             Text.width('100%');
-            Text.padding({ left: 4, right: 4, top: 10 });
+            Text.padding({ left: 4, right: 4, top: 12 });
         }, Text);
         Text.pop();
         Column.pop();

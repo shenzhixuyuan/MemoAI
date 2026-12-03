@@ -5,6 +5,7 @@ interface Index_Params {
     currentTab?: number;
     controller?: TabsController;
     interfaceFont?: string;
+    navTab?: number;
 }
 import { ChatView } from "@normalized:N&&&entry/src/main/ets/components/ChatView&";
 import { NotesView } from "@normalized:N&&&entry/src/main/ets/components/NotesView&";
@@ -21,7 +22,9 @@ class Index extends ViewPU {
         this.__currentTab = new ObservedPropertySimplePU(0, this, "currentTab");
         this.controller = new TabsController();
         this.__interfaceFont = this.createStorageLink('interfaceFont', '', "interfaceFont");
+        this.__navTab = this.createStorageLink('navTab', -1, "navTab");
         this.setInitiallyProvidedValue(params);
+        this.declareWatch("navTab", this.onNavTab);
         this.finalizeConstruction();
     }
     setInitiallyProvidedValue(params: Index_Params) {
@@ -37,10 +40,12 @@ class Index extends ViewPU {
     purgeVariableDependenciesOnElmtId(rmElmtId) {
         this.__currentTab.purgeDependencyOnElmtId(rmElmtId);
         this.__interfaceFont.purgeDependencyOnElmtId(rmElmtId);
+        this.__navTab.purgeDependencyOnElmtId(rmElmtId);
     }
     aboutToBeDeleted() {
         this.__currentTab.aboutToBeDeleted();
         this.__interfaceFont.aboutToBeDeleted();
+        this.__navTab.aboutToBeDeleted();
         SubscriberManager.Get().delete(this.id__());
         this.aboutToBeDeletedInternal();
     }
@@ -58,6 +63,14 @@ class Index extends ViewPU {
     }
     set interfaceFont(newValue: string) {
         this.__interfaceFont.set(newValue);
+    }
+    /** 其它页面请求切 Tab（如对话空态点「去配置」）：写目标下标，这里消费后复位 */
+    private __navTab: ObservedPropertyAbstractPU<number>;
+    get navTab() {
+        return this.__navTab.get();
+    }
+    set navTab(newValue: number) {
+        this.__navTab.set(newValue);
     }
     aboutToAppear(): void {
         backNav.setActive('chat');
@@ -79,6 +92,14 @@ class Index extends ViewPU {
     onBackPress(): boolean {
         backNav.pop();
         return true;
+    }
+    /** 外部请求切 Tab：消费后复位成 -1，避免下次进入时被重复触发 */
+    onNavTab(): void {
+        const target: number = this.navTab;
+        this.navTab = -1;
+        if (target >= 0 && target !== this.currentTab) {
+            this.switchTab(target);
+        }
     }
     private switchTab(index: number): void {
         this.currentTab = index;
@@ -114,7 +135,7 @@ class Index extends ViewPU {
                 {
                     this.observeComponentCreation2((elmtId, isInitialRender) => {
                         if (isInitialRender) {
-                            let componentCall = new ChatView(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/pages/Index.ets", line: 58, col: 11 });
+                            let componentCall = new ChatView(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/pages/Index.ets", line: 69, col: 11 });
                             ViewPU.create(componentCall);
                             let paramsLambda = () => {
                                 return {};
@@ -137,7 +158,7 @@ class Index extends ViewPU {
                 {
                     this.observeComponentCreation2((elmtId, isInitialRender) => {
                         if (isInitialRender) {
-                            let componentCall = new NotesView(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/pages/Index.ets", line: 62, col: 11 });
+                            let componentCall = new NotesView(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/pages/Index.ets", line: 73, col: 11 });
                             ViewPU.create(componentCall);
                             let paramsLambda = () => {
                                 return {};
@@ -160,7 +181,7 @@ class Index extends ViewPU {
                 {
                     this.observeComponentCreation2((elmtId, isInitialRender) => {
                         if (isInitialRender) {
-                            let componentCall = new SettingsView(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/pages/Index.ets", line: 66, col: 11 });
+                            let componentCall = new SettingsView(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/pages/Index.ets", line: 77, col: 11 });
                             ViewPU.create(componentCall);
                             let paramsLambda = () => {
                                 return {};
@@ -239,7 +260,7 @@ class Index extends ViewPU {
                         color: this.currentTab === index ? '#3E7153' : '#8C8C8C',
                         iconSize: 30,
                         filled: false
-                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/pages/Index.ets", line: 102, col: 7 });
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/pages/Index.ets", line: 113, col: 7 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {

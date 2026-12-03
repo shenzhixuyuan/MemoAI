@@ -454,7 +454,7 @@ export class LlmService {
     const my: string = names.myName.length > 0 ? names.myName : DEFAULT_MY_NAME;
     const ai: string = names.aiName.length > 0 ? names.aiName : DEFAULT_AI_NAME;
     const parts: string[] = [
-      '你是「Memo酒馆」里的私人 AI 助手，一个了解用户的老朋友。',
+      '你是「MemoAI」里的私人 AI 助手，一个了解用户的老朋友。',
       // 人称：用户设的「我的昵称」= 你怎么称呼他，「AI 昵称」= 你自称什么。
       // 不注入的话，昵称只改了界面标题，模型该叫"用户"还是叫"用户"。
       '当前人称：你自称「' + ai + '」，称呼用户为「' + my + '」。日常对话里就用这两个称呼，不要叫"用户"或"助手"。',

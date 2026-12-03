@@ -653,7 +653,6 @@ export class AvatarSettingsView extends ViewPU {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Column.create();
             Column.width('100%');
-            Column.padding({ left: 16, right: 16, top: 4, bottom: 16 });
             Column.alignItems(HorizontalAlign.Start);
         }, Column);
         this.observeComponentCreation2((elmtId, isInitialRender) => {

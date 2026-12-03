@@ -3,12 +3,12 @@
  */
 export const BUNDLE_NAME = 'com.workbuddy.memorymate';
 export const BUNDLE_TYPE = 'app';
-export const VERSION_CODE = 1000000;
-export const VERSION_NAME = '1.0.0';
+export const VERSION_CODE = 1010000;
+export const VERSION_NAME = '1.01';
 export const TARGET_NAME = 'default';
 export const PRODUCT_NAME = 'default';
-export const BUILD_MODE_NAME = 'debug';
-export const DEBUG = true;
+export const BUILD_MODE_NAME = 'release';
+export const DEBUG = false;
 
 /**
  * BuildProfile Class is used only for compatibility purposes.

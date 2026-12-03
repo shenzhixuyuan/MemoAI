@@ -2,16 +2,16 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "Memo酒馆主模块"
+      "value": "MemoAI 主模块"
     },
     {
       "name": "entry_ability_desc",
-      "value": "Memo酒馆",
+      "value": "MemoAI",
       "attributes": []
     },
     {
       "name": "entry_ability_label",
-      "value": "Memo酒馆"
+      "value": "MemoAI"
     },
     {
       "name": "mic_reason",

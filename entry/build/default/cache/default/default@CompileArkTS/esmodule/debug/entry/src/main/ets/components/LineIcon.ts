@@ -134,6 +134,12 @@ export class LineIcon extends ViewPU {
         if (this.name === 'star') {
             return { "id": 16777248, "type": 20000, params: [], "bundleName": "com.workbuddy.memorymate", "moduleName": "entry" };
         }
+        if (this.name === 'robot') {
+            return { "id": 16777250, "type": 20000, params: [], "bundleName": "com.workbuddy.memorymate", "moduleName": "entry" };
+        }
+        if (this.name === 'code') {
+            return { "id": 16777249, "type": 20000, params: [], "bundleName": "com.workbuddy.memorymate", "moduleName": "entry" };
+        }
         if (this.name === 'send') {
             return { "id": 16777238, "type": 20000, params: [], "bundleName": "com.workbuddy.memorymate", "moduleName": "entry" };
         }

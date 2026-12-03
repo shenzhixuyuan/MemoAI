@@ -75,6 +75,12 @@ export struct LineIcon {
     if (this.name === 'star') {
       return $r('app.media.ic_star');
     }
+    if (this.name === 'robot') {
+      return $r('app.media.ic_robot');
+    }
+    if (this.name === 'code') {
+      return $r('app.media.ic_code');
+    }
     if (this.name === 'send') {
       return $r('app.media.ic_send');
     }

@@ -22,7 +22,11 @@ interface ChatView_Params {
     contextStart?: number;
     headerTop?: number;
     listWidth?: number;
+    llmReady?: boolean;
+    historyLoaded?: boolean;
+    settingsEnter?: number;
     chatDao?: ChatDao;
+    providerDao?: ProviderDao;
     memoryService?: MemoryService;
     llm?: LlmService;
     speech?: SpeechService;
@@ -36,8 +40,9 @@ interface ChatView_Params {
 }
 import type common from "@ohos:app.ability.common";
 import pasteboard from "@ohos:pasteboard";
-import type { ChatMessage, MemoryItem } from '../model/MemoryModel';
+import type { ChatMessage, MemoryItem, Provider } from '../model/MemoryModel';
 import { ChatDao } from "@normalized:N&&&entry/src/main/ets/data/ChatDao&";
+import { ProviderDao } from "@normalized:N&&&entry/src/main/ets/data/ProviderDao&";
 import { MemoryService, MemoryCommandKind } from "@normalized:N&&&entry/src/main/ets/service/MemoryService&";
 import type { ContextBuildResult } from "@normalized:N&&&entry/src/main/ets/service/MemoryService&";
 import { LlmService } from "@normalized:N&&&entry/src/main/ets/service/LlmService&";
@@ -93,7 +98,11 @@ export class ChatView extends ViewPU {
         this.contextStart = 0;
         this.__headerTop = new ObservedPropertySimplePU(0, this, "headerTop");
         this.__listWidth = new ObservedPropertySimplePU(0, this, "listWidth");
+        this.__llmReady = new ObservedPropertySimplePU(true, this, "llmReady");
+        this.__historyLoaded = new ObservedPropertySimplePU(false, this, "historyLoaded");
+        this.__settingsEnter = this.createStorageLink('settingsEnter', 0, "settingsEnter");
         this.chatDao = new ChatDao();
+        this.providerDao = new ProviderDao();
         this.memoryService = new MemoryService();
         this.llm = new LlmService();
         this.speech = new SpeechService();
@@ -110,7 +119,7 @@ export class ChatView extends ViewPU {
                     confirmText: '删除',
                     danger: true,
                     onConfirm: (): void => { this.deleteMessageAt(this.pendingDeleteIndex); }
-                }, undefined, -1, () => { }, { page: "entry/src/main/ets/components/ChatView.ets", line: 493, col: 14 });
+                }, undefined, -1, () => { }, { page: "entry/src/main/ets/components/ChatView.ets", line: 520, col: 14 });
                 jsDialog.setController(this.deleteDialog);
                 ViewPU.create(jsDialog);
                 let paramsLambda = () => {
@@ -140,7 +149,7 @@ export class ChatView extends ViewPU {
                         this.clearChat();
                         this.getUIContext().getPromptAction().showToast({ message: '已清空', duration: 1500 });
                     }
-                }, undefined, -1, () => { }, { page: "entry/src/main/ets/components/ChatView.ets", line: 507, col: 14 });
+                }, undefined, -1, () => { }, { page: "entry/src/main/ets/components/ChatView.ets", line: 534, col: 14 });
                 jsDialog.setController(this.clearDialog);
                 ViewPU.create(jsDialog);
                 let paramsLambda = () => {
@@ -165,6 +174,7 @@ export class ChatView extends ViewPU {
         this.setInitiallyProvidedValue(params);
         this.declareWatch("appearanceVersion", this.reloadAppearance);
         this.declareWatch("avatarVersion", this.reloadAvatars);
+        this.declareWatch("settingsEnter", this.refreshReady);
         this.finalizeConstruction();
     }
     setInitiallyProvidedValue(params: ChatView_Params) {
@@ -219,8 +229,17 @@ export class ChatView extends ViewPU {
         if (params.listWidth !== undefined) {
             this.listWidth = params.listWidth;
         }
+        if (params.llmReady !== undefined) {
+            this.llmReady = params.llmReady;
+        }
+        if (params.historyLoaded !== undefined) {
+            this.historyLoaded = params.historyLoaded;
+        }
         if (params.chatDao !== undefined) {
             this.chatDao = params.chatDao;
+        }
+        if (params.providerDao !== undefined) {
+            this.providerDao = params.providerDao;
         }
         if (params.memoryService !== undefined) {
             this.memoryService = params.memoryService;
@@ -275,6 +294,9 @@ export class ChatView extends ViewPU {
         this.__aiName.purgeDependencyOnElmtId(rmElmtId);
         this.__headerTop.purgeDependencyOnElmtId(rmElmtId);
         this.__listWidth.purgeDependencyOnElmtId(rmElmtId);
+        this.__llmReady.purgeDependencyOnElmtId(rmElmtId);
+        this.__historyLoaded.purgeDependencyOnElmtId(rmElmtId);
+        this.__settingsEnter.purgeDependencyOnElmtId(rmElmtId);
     }
     aboutToBeDeleted() {
         this.__messages.aboutToBeDeleted();
@@ -296,6 +318,9 @@ export class ChatView extends ViewPU {
         this.__aiName.aboutToBeDeleted();
         this.__headerTop.aboutToBeDeleted();
         this.__listWidth.aboutToBeDeleted();
+        this.__llmReady.aboutToBeDeleted();
+        this.__historyLoaded.aboutToBeDeleted();
+        this.__settingsEnter.aboutToBeDeleted();
         SubscriberManager.Get().delete(this.id__());
         this.aboutToBeDeletedInternal();
     }
@@ -443,6 +468,30 @@ export class ChatView extends ViewPU {
     set listWidth(newValue: number) {
         this.__listWidth.set(newValue);
     }
+    /** API Key 是否已配好：空态里据此决定要不要给「去配置」入口 */
+    private __llmReady: ObservedPropertySimplePU<boolean>;
+    get llmReady() {
+        return this.__llmReady.get();
+    }
+    set llmReady(newValue: boolean) {
+        this.__llmReady.set(newValue);
+    }
+    /** 历史消息是否已从库里读出来：没读完就渲染空态，冷启会先闪一下操作指引再跳出消息 */
+    private __historyLoaded: ObservedPropertySimplePU<boolean>;
+    get historyLoaded() {
+        return this.__historyLoaded.get();
+    }
+    set historyLoaded(newValue: boolean) {
+        this.__historyLoaded.set(newValue);
+    }
+    /** 从「我的」页回来时重新确认一次配置状态（Tabs 不会重跑 aboutToAppear） */
+    private __settingsEnter: ObservedPropertyAbstractPU<number>;
+    get settingsEnter() {
+        return this.__settingsEnter.get();
+    }
+    set settingsEnter(newValue: number) {
+        this.__settingsEnter.set(newValue);
+    }
     /** 行距换算成实际行高：字号 × 倍数（1.2~2.4），与便签、记忆正文共用同一套换算 */
     private lineHeightValue(): number {
         return AppearanceService.bodyLine(this.appearance);
@@ -489,6 +538,21 @@ export class ChatView extends ViewPU {
         const prev: Date = new Date(this.messages[index - 1].createdAt);
         return Math.floor(cur.getTime() / 60000) !== Math.floor(prev.getTime() / 60000);
     }
+    /**
+     * 空态用：Key 没配时不要再让用户猜为什么发不出去。
+     * 判断依据必须是「当前启用的服务商」（和 LlmService.resolveActiveConfig 同一条路），
+     * 不能用 ConfigService 里那套旧的单服务商字段 —— 多服务商之后它是空的，会误报「没配」。
+     */
+    async refreshReady(): Promise<void> {
+        await this.providerDao.ensureSeed();
+        const provider: Provider | undefined = await this.providerDao.getEnabled();
+        this.llmReady = provider !== undefined && provider.apiKey.trim().length > 0;
+    }
+    /** 跳到「我的 → 服务商管理」：先写目标子页，再切 Tab，避免只落到设置首页 */
+    private goConfigure(): void {
+        AppStorage.setOrCreate('settingsPanel', 'providers');
+        AppStorage.setOrCreate('navTab', 2);
+    }
     reloadAvatars(): void {
         AvatarService.get().then((c): void => {
             this.myAvatar = c.mine;
@@ -516,6 +580,7 @@ export class ChatView extends ViewPU {
         }
     }
     private chatDao: ChatDao;
+    private providerDao: ProviderDao;
     private memoryService: MemoryService;
     private llm: LlmService;
     private speech: SpeechService;
@@ -530,6 +595,7 @@ export class ChatView extends ViewPU {
             this.headerTop = c.immersiveStatus ? 28 : 0;
         });
         this.reloadAvatars();
+        this.refreshReady();
         // 应用启动时恢复已导入的自定义字体
         const uiContext = this.getUIContext();
         AppearanceService.restoreFonts((name: string, path: string): void => {
@@ -554,6 +620,7 @@ export class ChatView extends ViewPU {
         };
         this.chatDao.listRecent(40).then((list: ChatMessage[]) => {
             this.messages = list;
+            this.historyLoaded = true;
             // 先拿到上下文边界再重建 history，避免边界之前的内容被当成上下文发出去
             ChatContextService.startAt().then((since: number): void => {
                 this.contextStart = since;
@@ -861,6 +928,111 @@ export class ChatView extends ViewPU {
     private confirmClearChat(): void {
         this.clearDialog.open();
     }
+    /**
+     * 空态的操作指引行：图标砖 + 主标题 + 一行补充说明。
+     * action 非空时（仅「配好 API Key」这条、且确实没配）整行可点，直达服务商页。
+     */
+    emptyTip(icon: string, title: string, sub: string, action: string, parent = null) {
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Row.create({ space: 10 });
+            Row.width('100%');
+            Row.padding({ left: 12, right: 12, top: 9, bottom: 9 });
+            Row.accessibilityGroup(true);
+            Row.accessibilityRole(AccessibilityRoleType.BUTTON);
+            Row.accessibilityLevel('yes');
+            Row.accessibilityText(title + '，' + sub + (action.length > 0 ? '，点击' + action : ''));
+            Row.onClick((): void => {
+                if (action === '去配置') {
+                    this.goConfigure();
+                }
+            });
+        }, Row);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Row.create();
+            Row.width(30);
+            Row.height(30);
+            Row.borderRadius(9);
+            Row.justifyContent(FlexAlign.Center);
+            Row.backgroundColor('#ECFDF5');
+            Row.flexShrink(0);
+            Row.accessibilityLevel('no');
+        }, Row);
+        {
+            this.observeComponentCreation2((elmtId, isInitialRender) => {
+                if (isInitialRender) {
+                    let componentCall = new 
+                    // 统一用线性图标：实心 SVG 在这台机器上 colorFilter 不生效，会渲染成黑块
+                    LineIcon(this, { name: icon, color: '#059669', iconSize: 16, filled: false }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/ChatView.ets", line: 588, col: 9 });
+                    ViewPU.create(componentCall);
+                    let paramsLambda = () => {
+                        return {
+                            name: icon,
+                            color: '#059669',
+                            iconSize: 16,
+                            filled: false
+                        };
+                    };
+                    componentCall.paramsGenerator_ = paramsLambda;
+                }
+                else {
+                    this.updateStateVarsOfChildByElmtId(elmtId, {
+                        name: icon, color: '#059669', iconSize: 16, filled: false
+                    });
+                }
+            }, { name: "LineIcon" });
+        }
+        Row.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Column.create({ space: 1 });
+            Column.alignItems(HorizontalAlign.Start);
+            Column.layoutWeight(1);
+            Column.accessibilityLevel('no');
+        }, Column);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Text.create(title);
+            Text.fontSize(13);
+            Text.fontWeight(FontWeight.Medium);
+            Text.fontColor('#232323');
+            Text.lineHeight(18);
+            Text.maxLines(1);
+            Text.textOverflow({ overflow: TextOverflow.Ellipsis });
+        }, Text);
+        Text.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Text.create(sub);
+            Text.fontSize(11);
+            Text.fontColor('#8C8C8C');
+            Text.lineHeight(16);
+            Text.maxLines(1);
+            Text.textOverflow({ overflow: TextOverflow.Ellipsis });
+        }, Text);
+        Text.pop();
+        Column.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            If.create();
+            if (action.length > 0) {
+                this.ifElseBranchUpdateFunction(0, () => {
+                    this.observeComponentCreation2((elmtId, isInitialRender) => {
+                        Text.create(action);
+                        Text.fontSize(11);
+                        Text.fontColor(action === '已配置' ? '#8C8C8C' : '#059669');
+                        Text.padding({ left: 9, right: 9, top: 3, bottom: 3 });
+                        Text.backgroundColor(action === '已配置' ? '#F2F4F3' : '#ECFDF5');
+                        Text.borderRadius(9);
+                        Text.flexShrink(0);
+                        Text.accessibilityLevel('no');
+                    }, Text);
+                    Text.pop();
+                });
+            }
+            else {
+                this.ifElseBranchUpdateFunction(1, () => {
+                });
+            }
+        }, If);
+        If.pop();
+        Row.pop();
+    }
     initialRender() {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Column.create();
@@ -1101,7 +1273,7 @@ export class ChatView extends ViewPU {
                                         lineHeight: this.lineHeightValue(),
                                         paragraphSpacing: this.paragraphSpacingValue(),
                                         maxWidth: this.bubbleTextWidth()
-                                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/ChatView.ets", line: 621, col: 17 });
+                                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/ChatView.ets", line: 696, col: 17 });
                                     ViewPU.create(componentCall);
                                     let paramsLambda = () => {
                                         return {
@@ -1200,7 +1372,7 @@ export class ChatView extends ViewPU {
                                     {
                                         this.observeComponentCreation2((elmtId, isInitialRender) => {
                                             if (isInitialRender) {
-                                                let componentCall = new LineIcon(this, { name: 'person', color: '#3E7153', iconSize: 14, filled: true }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/ChatView.ets", line: 652, col: 23 });
+                                                let componentCall = new LineIcon(this, { name: 'person', color: '#3E7153', iconSize: 14, filled: true }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/ChatView.ets", line: 727, col: 23 });
                                                 ViewPU.create(componentCall);
                                                 let paramsLambda = () => {
                                                     return {
@@ -1290,7 +1462,7 @@ export class ChatView extends ViewPU {
                                         name: 'speaker',
                                         color: this.playingIndex === index ? '#3E7153' : '#B3B3B3',
                                         iconSize: 16
-                                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/ChatView.ets", line: 694, col: 19 });
+                                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/ChatView.ets", line: 769, col: 19 });
                                     ViewPU.create(componentCall);
                                     let paramsLambda = () => {
                                         return {
@@ -1323,7 +1495,7 @@ export class ChatView extends ViewPU {
                         {
                             this.observeComponentCreation2((elmtId, isInitialRender) => {
                                 if (isInitialRender) {
-                                    let componentCall = new LineIcon(this, { name: 'copy', color: '#B3B3B3', iconSize: 15 }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/ChatView.ets", line: 706, col: 19 });
+                                    let componentCall = new LineIcon(this, { name: 'copy', color: '#B3B3B3', iconSize: 15 }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/ChatView.ets", line: 781, col: 19 });
                                     ViewPU.create(componentCall);
                                     let paramsLambda = () => {
                                         return {
@@ -1363,8 +1535,8 @@ export class ChatView extends ViewPU {
         ForEach.pop();
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             If.create();
-            // 空态：一条消息都没有时给个起点。否则清空对话后是整屏空白，像加载失败
-            if (this.messages.length === 0 && !this.isStreaming) {
+            // 空态：不是一句干巴巴的「聊点什么」，而是把「怎么开始」直接摆出来
+            if (this.messages.length === 0 && !this.isStreaming && this.historyLoaded) {
                 this.ifElseBranchUpdateFunction(0, () => {
                     {
                         const itemCreation = (elmtId, isInitialRender) => {
@@ -1381,36 +1553,79 @@ export class ChatView extends ViewPU {
                         const deepRenderFunction = (elmtId, isInitialRender) => {
                             itemCreation(elmtId, isInitialRender);
                             this.observeComponentCreation2((elmtId, isInitialRender) => {
-                                Column.create({ space: 8 });
+                                Column.create({ space: 0 });
                                 Column.width('100%');
-                                Column.padding({ top: 110, left: 32, right: 32 });
+                                Column.padding({ top: 64, left: 24, right: 24 });
                                 Column.alignItems(HorizontalAlign.Center);
                             }, Column);
                             this.observeComponentCreation2((elmtId, isInitialRender) => {
-                                Text.create(this.aiInitial());
-                                Text.fontSize(20);
-                                Text.fontWeight(FontWeight.Medium);
-                                Text.fontColor('#3E7153');
-                                Text.width(56);
-                                Text.height(56);
-                                Text.borderRadius(28);
-                                Text.backgroundColor('#E8F2EC');
-                                Text.textAlign(TextAlign.Center);
-                                Text.margin({ bottom: 6 });
-                            }, Text);
-                            Text.pop();
+                                Stack.create();
+                                Stack.width(56);
+                                Stack.height(56);
+                                Stack.borderRadius(28);
+                                Stack.backgroundColor('#E8F2EC');
+                                Stack.margin({ bottom: 12 });
+                                Stack.accessibilityLevel('no');
+                            }, Stack);
+                            this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                If.create();
+                                if (this.aiAvatar.length > 0) {
+                                    this.ifElseBranchUpdateFunction(0, () => {
+                                        this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                            Image.create(AvatarService.displayUri(this.aiAvatar));
+                                            Image.width(52);
+                                            Image.height(52);
+                                            Image.borderRadius(26);
+                                            Image.objectFit(ImageFit.Cover);
+                                        }, Image);
+                                    });
+                                }
+                                else {
+                                    this.ifElseBranchUpdateFunction(1, () => {
+                                        this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                            Text.create(this.aiInitial());
+                                            Text.fontSize(19);
+                                            Text.fontWeight(FontWeight.Medium);
+                                            Text.fontColor('#3E7153');
+                                        }, Text);
+                                        Text.pop();
+                                    });
+                                }
+                            }, If);
+                            If.pop();
+                            Stack.pop();
                             this.observeComponentCreation2((elmtId, isInitialRender) => {
                                 Text.create('和「' + this.aiName + '」聊点什么');
-                                Text.fontSize(15);
-                                Text.fontColor('#333333');
+                                Text.fontSize(16);
+                                Text.fontColor('#232323');
                                 Text.fontWeight(FontWeight.Medium);
                             }, Text);
                             Text.pop();
                             this.observeComponentCreation2((elmtId, isInitialRender) => {
-                                Text.create('长按话筒说话，松手结束；也可以直接打字');
+                                Text.create('说过的会记住，下次不用重复');
                                 Text.fontSize(12);
                                 Text.fontColor('#8C8C8C');
-                                Text.textAlign(TextAlign.Center);
+                                Text.margin({ top: 4 });
+                            }, Text);
+                            Text.pop();
+                            this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                Column.create({ space: 2 });
+                                Column.width('100%');
+                                Column.padding({ top: 8, bottom: 8 });
+                                Column.backgroundColor('#FFFFFF');
+                                Column.borderRadius(16);
+                                Column.shadow({ radius: 14, color: '#0A000000', offsetY: 4 });
+                                Column.margin({ top: 20 });
+                            }, Column);
+                            this.emptyTip.bind(this)('link', '配好 API Key 就能开始', '「我的 → 服务商管理」填 Key', this.llmReady ? '已配置' : '去配置');
+                            this.emptyTip.bind(this)('mic', '长按话筒说话，松手结束', '也可以直接打字，点右侧发送', '');
+                            this.emptyTip.bind(this)('note', '性格和偏好写进记忆', '说「记住…」，便签也能「喂给AI」', '');
+                            Column.pop();
+                            this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                Text.create('对话、记忆与便签只存本机');
+                                Text.fontSize(11);
+                                Text.fontColor('#B3B3B3');
+                                Text.margin({ top: 14 });
                             }, Text);
                             Text.pop();
                             Column.pop();
@@ -1546,7 +1761,7 @@ export class ChatView extends ViewPU {
                                                         lineHeight: this.lineHeightValue(),
                                                         paragraphSpacing: this.paragraphSpacingValue(),
                                                         maxWidth: this.bubbleTextWidth()
-                                                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/ChatView.ets", line: 783, col: 19 });
+                                                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/ChatView.ets", line: 881, col: 19 });
                                                     ViewPU.create(componentCall);
                                                     let paramsLambda = () => {
                                                         return {
@@ -1656,7 +1871,7 @@ export class ChatView extends ViewPU {
         {
             this.observeComponentCreation2((elmtId, isInitialRender) => {
                 if (isInitialRender) {
-                    let componentCall = new LineIcon(this, { name: 'mic', color: this.isListening ? '#C0584A' : '#8C8C8C', iconSize: 22 }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/ChatView.ets", line: 827, col: 13 });
+                    let componentCall = new LineIcon(this, { name: 'mic', color: this.isListening ? '#C0584A' : '#8C8C8C', iconSize: 22 }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/ChatView.ets", line: 925, col: 13 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -1710,7 +1925,7 @@ export class ChatView extends ViewPU {
                     {
                         this.observeComponentCreation2((elmtId, isInitialRender) => {
                             if (isInitialRender) {
-                                let componentCall = new LineIcon(this, { name: 'stop', color: '#C0584A', iconSize: 16, filled: true }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/ChatView.ets", line: 857, col: 15 });
+                                let componentCall = new LineIcon(this, { name: 'stop', color: '#C0584A', iconSize: 16, filled: true }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/ChatView.ets", line: 955, col: 15 });
                                 ViewPU.create(componentCall);
                                 let paramsLambda = () => {
                                     return {
@@ -1747,7 +1962,7 @@ export class ChatView extends ViewPU {
                     {
                         this.observeComponentCreation2((elmtId, isInitialRender) => {
                             if (isInitialRender) {
-                                let componentCall = new LineIcon(this, { name: 'send', color: '#3E7153', iconSize: 20 }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/ChatView.ets", line: 866, col: 15 });
+                                let componentCall = new LineIcon(this, { name: 'send', color: '#3E7153', iconSize: 20 }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/ChatView.ets", line: 964, col: 15 });
                                 ViewPU.create(componentCall);
                                 let paramsLambda = () => {
                                     return {

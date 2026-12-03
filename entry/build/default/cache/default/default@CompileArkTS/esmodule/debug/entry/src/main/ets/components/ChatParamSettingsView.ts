@@ -285,7 +285,6 @@ export class ChatParamSettingsView extends ViewPU {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Column.create({ space: 12 });
             Column.width('100%');
-            Column.padding({ left: 16, right: 16, top: 4, bottom: 16 });
             Column.alignItems(HorizontalAlign.Start);
         }, Column);
         this.observeComponentCreation2((elmtId, isInitialRender) => {

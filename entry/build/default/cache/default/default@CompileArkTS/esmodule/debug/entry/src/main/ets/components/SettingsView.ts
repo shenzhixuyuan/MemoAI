@@ -15,13 +15,13 @@ interface SettingsView_Params {
     appearanceVersion?: number;
     memoryVersion?: number;
     settingsEnter?: number;
+    externalPanel?: string;
     versionName?: string;
+    providerDetailOpen?: boolean;
+    providerEditing?: boolean;
+    licenseFrom?: string;
     memoryService?: MemoryService;
     clearDialog?: CustomDialogController;
-}
-interface InfoRow_Params {
-    label?: string;
-    value?: string;
 }
 interface SettingRow_Params {
     icon?: string;
@@ -40,6 +40,7 @@ import { VoiceSettingsView } from "@normalized:N&&&entry/src/main/ets/components
 import { CommandHelpView } from "@normalized:N&&&entry/src/main/ets/components/CommandHelpView&";
 import { ChatParamSettingsView } from "@normalized:N&&&entry/src/main/ets/components/ChatParamSettingsView&";
 import { LicenseView } from "@normalized:N&&&entry/src/main/ets/components/LicenseView&";
+import { AboutView } from "@normalized:N&&&entry/src/main/ets/components/AboutView&";
 import { AppDialog } from "@normalized:N&&&entry/src/main/ets/components/AppDialog&";
 import { LineIcon } from "@normalized:N&&&entry/src/main/ets/components/LineIcon&";
 import { backNav } from "@normalized:N&&&entry/src/main/ets/service/BackNavService&";
@@ -136,19 +137,22 @@ class SettingRow extends ViewPU {
         {
             this.observeComponentCreation2((elmtId, isInitialRender) => {
                 if (isInitialRender) {
-                    let componentCall = new LineIcon(this, {
+                    let componentCall = new 
+                    // 统一线性图标：实心版（ic_*_fill）在真机上 colorFilter 不生效，会渲染成纯黑块，
+                    // 与「外观设置 / 关于」的绿色线性图标并排时割裂。所有入口一律走线性版。
+                    LineIcon(this, {
                         name: this.icon,
                         color: '#059669',
                         iconSize: 19,
-                        filled: true
-                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 29, col: 9 });
+                        filled: false
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 32, col: 9 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
                             name: this.icon,
                             color: '#059669',
                             iconSize: 19,
-                            filled: true
+                            filled: false
                         };
                     };
                     componentCall.paramsGenerator_ = paramsLambda;
@@ -158,7 +162,7 @@ class SettingRow extends ViewPU {
                         name: this.icon,
                         color: '#059669',
                         iconSize: 19,
-                        filled: true
+                        filled: false
                     });
                 }
             }, { name: "LineIcon" });
@@ -231,96 +235,6 @@ class SettingRow extends ViewPU {
     public __resetStateVarsOnReuse__Internal(params: Object): void {
     }
 }
-class InfoRow extends ViewPU {
-    constructor(parent, params, __localStorage, elmtId = -1, paramsLambda = undefined, extraInfo) {
-        super(parent, __localStorage, elmtId, extraInfo);
-        if (typeof paramsLambda === "function") {
-            this.paramsGenerator_ = paramsLambda;
-        }
-        this.__label = new SynchedPropertySimpleOneWayPU(params.label, this, "label");
-        this.__value = new SynchedPropertySimpleOneWayPU(params.value, this, "value");
-        this.setInitiallyProvidedValue(params);
-        this.finalizeConstruction();
-    }
-    setInitiallyProvidedValue(params: InfoRow_Params) {
-        if (params.label === undefined) {
-            this.__label.set('');
-        }
-        if (params.value === undefined) {
-            this.__value.set('');
-        }
-    }
-    updateStateVars(params: InfoRow_Params) {
-        this.__label.reset(params.label);
-        this.__value.reset(params.value);
-    }
-    purgeVariableDependenciesOnElmtId(rmElmtId) {
-        this.__label.purgeDependencyOnElmtId(rmElmtId);
-        this.__value.purgeDependencyOnElmtId(rmElmtId);
-    }
-    aboutToBeDeleted() {
-        this.__label.aboutToBeDeleted();
-        this.__value.aboutToBeDeleted();
-        SubscriberManager.Get().delete(this.id__());
-        this.aboutToBeDeletedInternal();
-    }
-    private __label: SynchedPropertySimpleOneWayPU<string>;
-    get label() {
-        return this.__label.get();
-    }
-    set label(newValue: string) {
-        this.__label.set(newValue);
-    }
-    private __value: SynchedPropertySimpleOneWayPU<string>;
-    get value() {
-        return this.__value.get();
-    }
-    set value(newValue: string) {
-        this.__value.set(newValue);
-    }
-    initialRender() {
-        this.observeComponentCreation2((elmtId, isInitialRender) => {
-            Row.create({ space: 12 });
-            Row.width('100%');
-            Row.padding({ left: 14, right: 14, top: 13, bottom: 13 });
-            Row.alignItems(VerticalAlign.Center);
-            Row.accessibilityGroup(true);
-            Row.accessibilityRole(AccessibilityRoleType.TEXT);
-            Row.accessibilityLevel('yes');
-            Row.accessibilityText(this.label + (this.value.length > 0 ? '，' + this.value : ''));
-        }, Row);
-        this.observeComponentCreation2((elmtId, isInitialRender) => {
-            Text.create(this.label);
-            Text.fontSize(uiFont(15));
-            Text.fontColor('#232323');
-            Text.lineHeight(uiFont(21));
-            Text.accessibilityRole(AccessibilityRoleType.TEXT);
-            Text.accessibilityLevel('no');
-        }, Text);
-        Text.pop();
-        this.observeComponentCreation2((elmtId, isInitialRender) => {
-            Blank.create();
-        }, Blank);
-        Blank.pop();
-        this.observeComponentCreation2((elmtId, isInitialRender) => {
-            Text.create(this.value);
-            Text.fontSize(uiFont(14));
-            Text.fontColor('#8C8C8C');
-            Text.lineHeight(uiFont(20));
-            Text.maxLines(1);
-            Text.textOverflow({ overflow: TextOverflow.Ellipsis });
-            Text.accessibilityRole(AccessibilityRoleType.TEXT);
-            Text.accessibilityLevel('no');
-        }, Text);
-        Text.pop();
-        Row.pop();
-    }
-    rerender() {
-        this.updateDirtyElements();
-    }
-    public __resetStateVarsOnReuse__Internal(params: Object): void {
-    }
-}
 export class SettingsView extends ViewPU {
     constructor(parent, params, __localStorage, elmtId = -1, paramsLambda = undefined, extraInfo) {
         super(parent, __localStorage, elmtId, extraInfo);
@@ -343,7 +257,11 @@ export class SettingsView extends ViewPU {
         this.__appearanceVersion = this.createStorageLink(AppearanceService.VERSION_KEY, 0, "appearanceVersion");
         this.__memoryVersion = this.createStorageLink(Events.MEMORY_CHANGED, 0, "memoryVersion");
         this.__settingsEnter = this.createStorageLink('settingsEnter', 0, "settingsEnter");
+        this.__externalPanel = this.createStorageLink('settingsPanel', '', "externalPanel");
         this.__versionName = new ObservedPropertySimplePU('', this, "versionName");
+        this.__providerDetailOpen = new ObservedPropertySimplePU(false, this, "providerDetailOpen");
+        this.__providerEditing = new ObservedPropertySimplePU(false, this, "providerEditing");
+        this.__licenseFrom = new ObservedPropertySimplePU('', this, "licenseFrom");
         this.memoryService = new MemoryService();
         this.clearDialog = new CustomDialogController({
             builder: () => {
@@ -353,7 +271,7 @@ export class SettingsView extends ViewPU {
                     confirmText: '确认清空',
                     danger: true,
                     onConfirm: (): void => { this.clearAll(); }
-                }, undefined, -1, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 242, col: 14 });
+                }, undefined, -1, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 261, col: 14 });
                 jsDialog.setController(this.clearDialog);
                 ViewPU.create(jsDialog);
                 let paramsLambda = () => {
@@ -376,6 +294,7 @@ export class SettingsView extends ViewPU {
         this.declareWatch("appearanceVersion", this.reloadHeaderTop);
         this.declareWatch("memoryVersion", this.onMemoryChanged);
         this.declareWatch("settingsEnter", this.onMemoryChanged);
+        this.declareWatch("externalPanel", this.onExternalPanel);
         this.finalizeConstruction();
     }
     setInitiallyProvidedValue(params: SettingsView_Params) {
@@ -409,6 +328,15 @@ export class SettingsView extends ViewPU {
         if (params.versionName !== undefined) {
             this.versionName = params.versionName;
         }
+        if (params.providerDetailOpen !== undefined) {
+            this.providerDetailOpen = params.providerDetailOpen;
+        }
+        if (params.providerEditing !== undefined) {
+            this.providerEditing = params.providerEditing;
+        }
+        if (params.licenseFrom !== undefined) {
+            this.licenseFrom = params.licenseFrom;
+        }
         if (params.memoryService !== undefined) {
             this.memoryService = params.memoryService;
         }
@@ -432,7 +360,11 @@ export class SettingsView extends ViewPU {
         this.__appearanceVersion.purgeDependencyOnElmtId(rmElmtId);
         this.__memoryVersion.purgeDependencyOnElmtId(rmElmtId);
         this.__settingsEnter.purgeDependencyOnElmtId(rmElmtId);
+        this.__externalPanel.purgeDependencyOnElmtId(rmElmtId);
         this.__versionName.purgeDependencyOnElmtId(rmElmtId);
+        this.__providerDetailOpen.purgeDependencyOnElmtId(rmElmtId);
+        this.__providerEditing.purgeDependencyOnElmtId(rmElmtId);
+        this.__licenseFrom.purgeDependencyOnElmtId(rmElmtId);
     }
     aboutToBeDeleted() {
         this.__interfaceFont.aboutToBeDeleted();
@@ -448,7 +380,11 @@ export class SettingsView extends ViewPU {
         this.__appearanceVersion.aboutToBeDeleted();
         this.__memoryVersion.aboutToBeDeleted();
         this.__settingsEnter.aboutToBeDeleted();
+        this.__externalPanel.aboutToBeDeleted();
         this.__versionName.aboutToBeDeleted();
+        this.__providerDetailOpen.aboutToBeDeleted();
+        this.__providerEditing.aboutToBeDeleted();
+        this.__licenseFrom.aboutToBeDeleted();
         SubscriberManager.Get().delete(this.id__());
         this.aboutToBeDeletedInternal();
     }
@@ -548,13 +484,44 @@ export class SettingsView extends ViewPU {
     set settingsEnter(newValue: number) {
         this.__settingsEnter.set(newValue);
     }
-    /** 当前包版本号，取自 package 里的 versionName（关于分组展示） */
+    /** 其它页面（如对话空态）要求直接打开某个设置子页：写进来、这里消费掉 */
+    private __externalPanel: ObservedPropertyAbstractPU<string>;
+    get externalPanel() {
+        return this.__externalPanel.get();
+    }
+    set externalPanel(newValue: string) {
+        this.__externalPanel.set(newValue);
+    }
+    /** 当前包版本号，取自 package 里的 versionName（关于页展示） */
     private __versionName: ObservedPropertySimplePU<string>;
     get versionName() {
         return this.__versionName.get();
     }
     set versionName(newValue: string) {
         this.__versionName.set(newValue);
+    }
+    /** 服务商面板当前是否停在详情页 / 是编辑还是新增（由子组件回调，用于标题栏文案） */
+    private __providerDetailOpen: ObservedPropertySimplePU<boolean>;
+    get providerDetailOpen() {
+        return this.__providerDetailOpen.get();
+    }
+    set providerDetailOpen(newValue: boolean) {
+        this.__providerDetailOpen.set(newValue);
+    }
+    private __providerEditing: ObservedPropertySimplePU<boolean>;
+    get providerEditing() {
+        return this.__providerEditing.get();
+    }
+    set providerEditing(newValue: boolean) {
+        this.__providerEditing.set(newValue);
+    }
+    /** 从「关于」进的开源许可，返回时应该退回「关于」而不是设置首页 */
+    private __licenseFrom: ObservedPropertySimplePU<string>;
+    get licenseFrom() {
+        return this.__licenseFrom.get();
+    }
+    set licenseFrom(newValue: string) {
+        this.__licenseFrom.set(newValue);
     }
     private memoryService: MemoryService;
     reloadHeaderTop(): void {
@@ -581,6 +548,11 @@ export class SettingsView extends ViewPU {
             }
             if (this.panel === 'memoryEdit') {
                 this.panel = 'memory';
+                return true;
+            }
+            if (this.panel === 'license') {
+                // 许可页可能是从「关于」进来的，按来源退回
+                this.panel = this.licenseFrom;
                 return true;
             }
             if (this.panel.length > 0) {
@@ -612,6 +584,35 @@ export class SettingsView extends ViewPU {
     /** 记忆变更事件：Tabs 切换不会触发 aboutToAppear，只能靠广播刷新 */
     onMemoryChanged(): void {
         this.refresh();
+    }
+    /** 消费外部（对话空态「去配置」）发来的子页请求 */
+    onExternalPanel(): void {
+        const target: string = this.externalPanel;
+        if (target.length === 0) {
+            return;
+        }
+        this.externalPanel = '';
+        this.hint = '';
+        if (target === 'memory') {
+            this.refresh();
+        }
+        this.panel = target;
+    }
+    /** 子页返回：编辑类回列表，许可回来源页，其余回设置首页 */
+    private goBackPanel(): void {
+        if (this.panel === 'add' || this.panel === 'memoryEdit') {
+            this.panel = 'memory';
+            return;
+        }
+        if (this.panel === 'license') {
+            this.panel = this.licenseFrom;
+            return;
+        }
+        // 服务商详情是面板内的二级页：标题栏的返回先关详情、退回列表，再点一次才退出面板
+        if (this.panel === 'providers' && backNav.popFor('providerDetail')) {
+            return;
+        }
+        this.panel = '';
     }
     private async addMemory(): Promise<void> {
         const text: string = this.newContent.trim();
@@ -681,10 +682,15 @@ export class SettingsView extends ViewPU {
         if (key === 'memory') {
             this.refresh(); // 打开时再取一次，避免事件与打开顺序造成空列表
         }
+        this.licenseFrom = key === 'license' ? this.panel : '';
         this.panel = key;
     }
     private panelTitle(): string {
         if (this.panel === 'providers') {
+            // 详情页是服务商面板内的二级页，标题跟着切换，避免和列表页共用「服务商管理」造成层级混乱
+            if (this.providerDetailOpen) {
+                return this.providerEditing ? '编辑服务商' : '添加服务商';
+            }
             return '服务商管理';
         }
         if (this.panel === 'webdav') {
@@ -713,6 +719,9 @@ export class SettingsView extends ViewPU {
         }
         if (this.panel === 'conversation') {
             return '对话参数';
+        }
+        if (this.panel === 'about') {
+            return '关于';
         }
         if (this.panel === 'license') {
             return '开源许可';
@@ -966,7 +975,7 @@ export class SettingsView extends ViewPU {
                     let componentCall = new SettingRow(this, {
                         icon: 'link', title: '服务商管理', subtitle: '多服务商切换',
                         onTap: (): void => { this.onRowClick('providers'); }
-                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 407, col: 15 });
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 434, col: 15 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -991,7 +1000,7 @@ export class SettingsView extends ViewPU {
                     let componentCall = new SettingRow(this, {
                         icon: 'tune', title: '对话参数', subtitle: '思考强度 · 温度',
                         onTap: (): void => { this.onRowClick('conversation'); }
-                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 411, col: 15 });
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 438, col: 15 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -1016,7 +1025,7 @@ export class SettingsView extends ViewPU {
                     let componentCall = new SettingRow(this, {
                         icon: 'speaker', title: '播放音色', subtitle: '音色 · 语速 · 试听',
                         onTap: (): void => { this.onRowClick('voice'); }
-                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 415, col: 15 });
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 442, col: 15 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -1041,7 +1050,7 @@ export class SettingsView extends ViewPU {
                     let componentCall = new SettingRow(this, {
                         icon: 'note', title: '对话命令速查', subtitle: '内置命令说明',
                         onTap: (): void => { this.onRowClick('commands'); }
-                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 419, col: 15 });
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 446, col: 15 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -1077,7 +1086,7 @@ export class SettingsView extends ViewPU {
                         icon: 'database', title: '我的记忆',
                         subtitle: '共 ' + this.memories.length + ' 条',
                         onTap: (): void => { this.onRowClick('memory'); }
-                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 430, col: 15 });
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 457, col: 15 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -1103,7 +1112,7 @@ export class SettingsView extends ViewPU {
                     let componentCall = new SettingRow(this, {
                         icon: 'cloud', title: 'WebDAV 同步', subtitle: '云端备份与恢复',
                         onTap: (): void => { this.onRowClick('webdav'); }
-                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 435, col: 15 });
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 462, col: 15 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -1138,7 +1147,7 @@ export class SettingsView extends ViewPU {
                     let componentCall = new SettingRow(this, {
                         icon: 'person', title: '头像设置', subtitle: '头像与昵称',
                         onTap: (): void => { this.onRowClick('avatars'); }
-                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 446, col: 15 });
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 473, col: 15 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -1163,7 +1172,7 @@ export class SettingsView extends ViewPU {
                     let componentCall = new SettingRow(this, {
                         icon: 'palette', title: '外观设置', subtitle: '主题 · 字体 · 排版',
                         onTap: (): void => { this.onRowClick('appearance'); }
-                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 450, col: 15 });
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 477, col: 15 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -1195,44 +1204,24 @@ export class SettingsView extends ViewPU {
         {
             this.observeComponentCreation2((elmtId, isInitialRender) => {
                 if (isInitialRender) {
-                    let componentCall = new InfoRow(this, { label: '版本号', value: this.versionName }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 461, col: 15 });
-                    ViewPU.create(componentCall);
-                    let paramsLambda = () => {
-                        return {
-                            label: '版本号',
-                            value: this.versionName
-                        };
-                    };
-                    componentCall.paramsGenerator_ = paramsLambda;
-                }
-                else {
-                    this.updateStateVarsOfChildByElmtId(elmtId, {
-                        label: '版本号', value: this.versionName
-                    });
-                }
-            }, { name: "InfoRow" });
-        }
-        {
-            this.observeComponentCreation2((elmtId, isInitialRender) => {
-                if (isInitialRender) {
                     let componentCall = new SettingRow(this, {
-                        icon: 'note', title: '开源许可', subtitle: 'MIT 许可证全文',
-                        onTap: (): void => { this.onRowClick('license'); }
-                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 462, col: 15 });
+                        icon: 'robot', title: '关于', subtitle: 'MemoAI',
+                        onTap: (): void => { this.onRowClick('about'); }
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 488, col: 15 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
-                            icon: 'note',
-                            title: '开源许可',
-                            subtitle: 'MIT 许可证全文',
-                            onTap: (): void => { this.onRowClick('license'); }
+                            icon: 'robot',
+                            title: '关于',
+                            subtitle: 'MemoAI',
+                            onTap: (): void => { this.onRowClick('about'); }
                         };
                     };
                     componentCall.paramsGenerator_ = paramsLambda;
                 }
                 else {
                     this.updateStateVarsOfChildByElmtId(elmtId, {
-                        icon: 'note', title: '开源许可', subtitle: 'MIT 许可证全文'
+                        icon: 'robot', title: '关于', subtitle: 'MemoAI'
                     });
                 }
             }, { name: "SettingRow" });
@@ -1253,7 +1242,7 @@ export class SettingsView extends ViewPU {
                     let componentCall = new SettingRow(this, {
                         icon: 'trash', title: '清空全部记忆', subtitle: '对话记录一并清除',
                         onTap: (): void => { this.onRowClick('clear'); }
-                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 473, col: 15 });
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 499, col: 15 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -1293,7 +1282,7 @@ export class SettingsView extends ViewPU {
         }, If);
         If.pop();
         this.observeComponentCreation2((elmtId, isInitialRender) => {
-            Text.create('Memo酒馆 · 数据默认仅存本机');
+            Text.create('MemoAI · 数据默认仅存本机');
             Text.fontSize(uiFont(11));
             Text.fontColor('#B3B3B3');
             Text.width('100%');
@@ -1330,9 +1319,7 @@ export class SettingsView extends ViewPU {
                         Text.width(24);
                         Text.height(34);
                         Text.textAlign(TextAlign.Center);
-                        Text.onClick((): void => {
-                            this.panel = (this.panel === 'add' || this.panel === 'memoryEdit') ? 'memory' : '';
-                        });
+                        Text.onClick((): void => { this.goBackPanel(); });
                     }, Text);
                     Text.pop();
                     this.observeComponentCreation2((elmtId, isInitialRender) => {
@@ -1361,9 +1348,15 @@ export class SettingsView extends ViewPU {
                                     Scroll.align(Alignment.Top);
                                 }, Scroll);
                                 this.observeComponentCreation2((elmtId, isInitialRender) => {
-                                    Column.create({ space: 12 });
+                                    // 设置子页的统一间距规范收口在这里，子组件内部不再自带左右/顶部内边距：
+                                    // 页边距 16 · 标题栏到首张卡片 16 · 卡片之间 12 · 底部留 104 避开悬浮导航。
+                                    Column.create();
+                                    // 设置子页的统一间距规范收口在这里，子组件内部不再自带左右/顶部内边距：
+                                    // 页边距 16 · 标题栏到首张卡片 16 · 卡片之间 12 · 底部留 104 避开悬浮导航。
                                     Column.width('100%');
-                                    Column.padding({ left: 16, right: 16, top: 4, bottom: 104 });
+                                    // 设置子页的统一间距规范收口在这里，子组件内部不再自带左右/顶部内边距：
+                                    // 页边距 16 · 标题栏到首张卡片 16 · 卡片之间 12 · 底部留 104 避开悬浮导航。
+                                    Column.padding({ left: 16, right: 16, top: 16, bottom: 104 });
                                 }, Column);
                                 this.observeComponentCreation2((elmtId, isInitialRender) => {
                                     If.create();
@@ -1372,10 +1365,20 @@ export class SettingsView extends ViewPU {
                                             {
                                                 this.observeComponentCreation2((elmtId, isInitialRender) => {
                                                     if (isInitialRender) {
-                                                        let componentCall = new ProviderSettingsView(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 515, col: 19 });
+                                                        let componentCall = new ProviderSettingsView(this, {
+                                                            onDetailChange: (open: boolean, editing: boolean): void => {
+                                                                this.providerDetailOpen = open;
+                                                                this.providerEditing = editing;
+                                                            }
+                                                        }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 541, col: 19 });
                                                         ViewPU.create(componentCall);
                                                         let paramsLambda = () => {
-                                                            return {};
+                                                            return {
+                                                                onDetailChange: (open: boolean, editing: boolean): void => {
+                                                                    this.providerDetailOpen = open;
+                                                                    this.providerEditing = editing;
+                                                                }
+                                                            };
                                                         };
                                                         componentCall.paramsGenerator_ = paramsLambda;
                                                     }
@@ -1391,7 +1394,7 @@ export class SettingsView extends ViewPU {
                                             {
                                                 this.observeComponentCreation2((elmtId, isInitialRender) => {
                                                     if (isInitialRender) {
-                                                        let componentCall = new AvatarSettingsView(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 517, col: 19 });
+                                                        let componentCall = new AvatarSettingsView(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 548, col: 19 });
                                                         ViewPU.create(componentCall);
                                                         let paramsLambda = () => {
                                                             return {};
@@ -1410,7 +1413,7 @@ export class SettingsView extends ViewPU {
                                             {
                                                 this.observeComponentCreation2((elmtId, isInitialRender) => {
                                                     if (isInitialRender) {
-                                                        let componentCall = new VoiceSettingsView(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 519, col: 19 });
+                                                        let componentCall = new VoiceSettingsView(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 550, col: 19 });
                                                         ViewPU.create(componentCall);
                                                         let paramsLambda = () => {
                                                             return {};
@@ -1429,7 +1432,7 @@ export class SettingsView extends ViewPU {
                                             {
                                                 this.observeComponentCreation2((elmtId, isInitialRender) => {
                                                     if (isInitialRender) {
-                                                        let componentCall = new AppearanceSettingsView(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 521, col: 19 });
+                                                        let componentCall = new AppearanceSettingsView(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 552, col: 19 });
                                                         ViewPU.create(componentCall);
                                                         let paramsLambda = () => {
                                                             return {};
@@ -1448,7 +1451,7 @@ export class SettingsView extends ViewPU {
                                             {
                                                 this.observeComponentCreation2((elmtId, isInitialRender) => {
                                                     if (isInitialRender) {
-                                                        let componentCall = new CommandHelpView(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 523, col: 19 });
+                                                        let componentCall = new CommandHelpView(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 554, col: 19 });
                                                         ViewPU.create(componentCall);
                                                         let paramsLambda = () => {
                                                             return {};
@@ -1467,7 +1470,7 @@ export class SettingsView extends ViewPU {
                                             {
                                                 this.observeComponentCreation2((elmtId, isInitialRender) => {
                                                     if (isInitialRender) {
-                                                        let componentCall = new ChatParamSettingsView(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 525, col: 19 });
+                                                        let componentCall = new ChatParamSettingsView(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 556, col: 19 });
                                                         ViewPU.create(componentCall);
                                                         let paramsLambda = () => {
                                                             return {};
@@ -1481,12 +1484,45 @@ export class SettingsView extends ViewPU {
                                             }
                                         });
                                     }
-                                    else if (this.panel === 'license') {
+                                    else if (this.panel === 'about') {
                                         this.ifElseBranchUpdateFunction(6, () => {
                                             {
                                                 this.observeComponentCreation2((elmtId, isInitialRender) => {
                                                     if (isInitialRender) {
-                                                        let componentCall = new LicenseView(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 527, col: 19 });
+                                                        let componentCall = new AboutView(this, {
+                                                            versionName: this.versionName,
+                                                            onOpenLicense: (): void => {
+                                                                this.licenseFrom = 'about';
+                                                                this.panel = 'license';
+                                                            }
+                                                        }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 558, col: 19 });
+                                                        ViewPU.create(componentCall);
+                                                        let paramsLambda = () => {
+                                                            return {
+                                                                versionName: this.versionName,
+                                                                onOpenLicense: (): void => {
+                                                                    this.licenseFrom = 'about';
+                                                                    this.panel = 'license';
+                                                                }
+                                                            };
+                                                        };
+                                                        componentCall.paramsGenerator_ = paramsLambda;
+                                                    }
+                                                    else {
+                                                        this.updateStateVarsOfChildByElmtId(elmtId, {
+                                                            versionName: this.versionName
+                                                        });
+                                                    }
+                                                }, { name: "AboutView" });
+                                            }
+                                        });
+                                    }
+                                    else if (this.panel === 'license') {
+                                        this.ifElseBranchUpdateFunction(7, () => {
+                                            {
+                                                this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                                    if (isInitialRender) {
+                                                        let componentCall = new LicenseView(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 566, col: 19 });
                                                         ViewPU.create(componentCall);
                                                         let paramsLambda = () => {
                                                             return {};
@@ -1501,19 +1537,23 @@ export class SettingsView extends ViewPU {
                                         });
                                     }
                                     else if (this.panel === 'webdav') {
-                                        this.ifElseBranchUpdateFunction(7, () => {
+                                        this.ifElseBranchUpdateFunction(8, () => {
                                             this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                                // 白卡的内边距由 WebDavView 自己给（16），这里只负责卡片外观，避免双层 padding
                                                 Column.create();
+                                                // 白卡的内边距由 WebDavView 自己给（16），这里只负责卡片外观，避免双层 padding
                                                 Column.width('100%');
-                                                Column.padding(16);
+                                                // 白卡的内边距由 WebDavView 自己给（16），这里只负责卡片外观，避免双层 padding
                                                 Column.backgroundColor('#FFFFFF');
+                                                // 白卡的内边距由 WebDavView 自己给（16），这里只负责卡片外观，避免双层 padding
                                                 Column.borderRadius(16);
+                                                // 白卡的内边距由 WebDavView 自己给（16），这里只负责卡片外观，避免双层 padding
                                                 Column.shadow({ radius: 16, color: '#0A000000', offsetY: 4 });
                                             }, Column);
                                             {
                                                 this.observeComponentCreation2((elmtId, isInitialRender) => {
                                                     if (isInitialRender) {
-                                                        let componentCall = new WebDavView(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 529, col: 30 });
+                                                        let componentCall = new WebDavView(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/SettingsView.ets", line: 569, col: 30 });
                                                         ViewPU.create(componentCall);
                                                         let paramsLambda = () => {
                                                             return {};
@@ -1525,11 +1565,12 @@ export class SettingsView extends ViewPU {
                                                     }
                                                 }, { name: "WebDavView" });
                                             }
+                                            // 白卡的内边距由 WebDavView 自己给（16），这里只负责卡片外观，避免双层 padding
                                             Column.pop();
                                         });
                                     }
                                     else if (this.panel === 'memory') {
-                                        this.ifElseBranchUpdateFunction(8, () => {
+                                        this.ifElseBranchUpdateFunction(9, () => {
                                             this.observeComponentCreation2((elmtId, isInitialRender) => {
                                                 Column.create({ space: 12 });
                                                 Column.width('100%');
@@ -1736,11 +1777,13 @@ export class SettingsView extends ViewPU {
                                         });
                                     }
                                     else {
-                                        this.ifElseBranchUpdateFunction(9, () => {
+                                        this.ifElseBranchUpdateFunction(10, () => {
                                         });
                                     }
                                 }, If);
                                 If.pop();
+                                // 设置子页的统一间距规范收口在这里，子组件内部不再自带左右/顶部内边距：
+                                // 页边距 16 · 标题栏到首张卡片 16 · 卡片之间 12 · 底部留 104 避开悬浮导航。
                                 Column.pop();
                                 Scroll.pop();
                             });

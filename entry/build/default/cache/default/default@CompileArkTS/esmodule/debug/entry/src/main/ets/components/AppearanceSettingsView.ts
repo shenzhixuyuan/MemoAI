@@ -19,6 +19,11 @@ interface StepperRow_Params {
     onMinus?: () => void;
     onPlus?: () => void;
 }
+interface StepperKey_Params {
+    sign?: string;
+    active?: boolean;
+    onTap?: () => void;
+}
 interface FontValueRow_Params {
     label?: string;
     familyName?: string;
@@ -249,6 +254,90 @@ class FontValueRow extends ViewPU {
     public __resetStateVarsOnReuse__Internal(params: Object): void {
     }
 }
+class StepperKey extends ViewPU {
+    constructor(parent, params, __localStorage, elmtId = -1, paramsLambda = undefined, extraInfo) {
+        super(parent, __localStorage, elmtId, extraInfo);
+        if (typeof paramsLambda === "function") {
+            this.paramsGenerator_ = paramsLambda;
+        }
+        this.__sign = new SynchedPropertySimpleOneWayPU(params.sign, this, "sign");
+        this.__active = new SynchedPropertySimpleOneWayPU(params.active, this, "active");
+        this.onTap = (): void => { };
+        this.setInitiallyProvidedValue(params);
+        this.finalizeConstruction();
+    }
+    setInitiallyProvidedValue(params: StepperKey_Params) {
+        if (params.sign === undefined) {
+            this.__sign.set('-');
+        }
+        if (params.active === undefined) {
+            this.__active.set(true);
+        }
+        if (params.onTap !== undefined) {
+            this.onTap = params.onTap;
+        }
+    }
+    updateStateVars(params: StepperKey_Params) {
+        this.__sign.reset(params.sign);
+        this.__active.reset(params.active);
+    }
+    purgeVariableDependenciesOnElmtId(rmElmtId) {
+        this.__sign.purgeDependencyOnElmtId(rmElmtId);
+        this.__active.purgeDependencyOnElmtId(rmElmtId);
+    }
+    aboutToBeDeleted() {
+        this.__sign.aboutToBeDeleted();
+        this.__active.aboutToBeDeleted();
+        SubscriberManager.Get().delete(this.id__());
+        this.aboutToBeDeletedInternal();
+    }
+    // 属性名不能叫 enabled：与 CustomComponent 基类的 enabled() 冲突（10505001）
+    private __sign: SynchedPropertySimpleOneWayPU<string>;
+    get sign() {
+        return this.__sign.get();
+    }
+    set sign(newValue: string) {
+        this.__sign.set(newValue);
+    }
+    private __active: SynchedPropertySimpleOneWayPU<boolean>;
+    get active() {
+        return this.__active.get();
+    }
+    set active(newValue: boolean) {
+        this.__active.set(newValue);
+    }
+    private onTap: () => void;
+    initialRender() {
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Row.create();
+            Row.width(34);
+            Row.height(28);
+            Row.justifyContent(FlexAlign.Center);
+            Row.borderRadius(8);
+            Row.backgroundColor(this.active ? '#F2F6F4' : '#FBFCFC');
+            ViewStackProcessor.visualState("pressed");
+            Row.backgroundColor(this.active ? '#E4EDE8' : '#FBFCFC');
+            ViewStackProcessor.visualState();
+            Row.onClick((): void => {
+                if (this.active) {
+                    this.onTap();
+                }
+            });
+        }, Row);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Text.create(this.sign);
+            Text.fontSize(19);
+            Text.fontColor(this.active ? '#2E5F43' : '#CFCFCF');
+        }, Text);
+        Text.pop();
+        Row.pop();
+    }
+    rerender() {
+        this.updateDirtyElements();
+    }
+    public __resetStateVarsOnReuse__Internal(params: Object): void {
+    }
+}
 class StepperRow extends ViewPU {
     constructor(parent, params, __localStorage, elmtId = -1, paramsLambda = undefined, extraInfo) {
         super(parent, __localStorage, elmtId, extraInfo);
@@ -365,34 +454,51 @@ class StepperRow extends ViewPU {
         }, Text);
         Text.pop();
         this.observeComponentCreation2((elmtId, isInitialRender) => {
-            Row.create({ space: 4 });
+            // 外框：与 SegmentedControl 同一套卡片式外壳
+            Row.create({ space: 2 });
+            // 外框：与 SegmentedControl 同一套卡片式外壳
             Row.alignItems(VerticalAlign.Center);
+            // 外框：与 SegmentedControl 同一套卡片式外壳
             Row.flexShrink(0);
+            // 外框：与 SegmentedControl 同一套卡片式外壳
+            Row.height(36);
+            // 外框：与 SegmentedControl 同一套卡片式外壳
+            Row.padding(3);
+            // 外框：与 SegmentedControl 同一套卡片式外壳
+            Row.backgroundColor('#FFFFFF');
+            // 外框：与 SegmentedControl 同一套卡片式外壳
+            Row.borderRadius(10);
+            // 外框：与 SegmentedControl 同一套卡片式外壳
+            Row.border({ width: 1, color: '#E5E5E5' });
         }, Row);
-        this.observeComponentCreation2((elmtId, isInitialRender) => {
-            Row.create();
-            Row.width(34);
-            Row.height(32);
-            Row.justifyContent(FlexAlign.Center);
-            Row.borderRadius(9);
-            Row.backgroundColor(this.canMinus ? '#F0F4F2' : '#FAFAFA');
-            Row.onClick((): void => {
-                if (this.canMinus) {
-                    this.onMinus();
+        {
+            this.observeComponentCreation2((elmtId, isInitialRender) => {
+                if (isInitialRender) {
+                    let componentCall = new StepperKey(this, {
+                        sign: '-', active: this.canMinus,
+                        onTap: (): void => { this.onMinus(); }
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 113, col: 9 });
+                    ViewPU.create(componentCall);
+                    let paramsLambda = () => {
+                        return {
+                            sign: '-',
+                            active: this.canMinus,
+                            onTap: (): void => { this.onMinus(); }
+                        };
+                    };
+                    componentCall.paramsGenerator_ = paramsLambda;
                 }
-            });
-        }, Row);
-        this.observeComponentCreation2((elmtId, isInitialRender) => {
-            Text.create('-');
-            Text.fontSize(20);
-            Text.fontColor(this.canMinus ? '#2E5F43' : '#CFCFCF');
-        }, Text);
-        Text.pop();
-        Row.pop();
+                else {
+                    this.updateStateVarsOfChildByElmtId(elmtId, {
+                        sign: '-', active: this.canMinus
+                    });
+                }
+            }, { name: "StepperKey" });
+        }
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Row.create({ space: 1 });
-            Row.constraintSize({ minWidth: 62 });
-            Row.height(32);
+            Row.constraintSize({ minWidth: 56 });
+            Row.height(28);
             Row.justifyContent(FlexAlign.Center);
             Row.alignItems(VerticalAlign.Center);
         }, Row);
@@ -423,26 +529,31 @@ class StepperRow extends ViewPU {
         }, If);
         If.pop();
         Row.pop();
-        this.observeComponentCreation2((elmtId, isInitialRender) => {
-            Row.create();
-            Row.width(34);
-            Row.height(32);
-            Row.justifyContent(FlexAlign.Center);
-            Row.borderRadius(9);
-            Row.backgroundColor(this.canPlus ? '#F0F4F2' : '#FAFAFA');
-            Row.onClick((): void => {
-                if (this.canPlus) {
-                    this.onPlus();
+        {
+            this.observeComponentCreation2((elmtId, isInitialRender) => {
+                if (isInitialRender) {
+                    let componentCall = new StepperKey(this, {
+                        sign: '+', active: this.canPlus,
+                        onTap: (): void => { this.onPlus(); }
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 131, col: 9 });
+                    ViewPU.create(componentCall);
+                    let paramsLambda = () => {
+                        return {
+                            sign: '+',
+                            active: this.canPlus,
+                            onTap: (): void => { this.onPlus(); }
+                        };
+                    };
+                    componentCall.paramsGenerator_ = paramsLambda;
                 }
-            });
-        }, Row);
-        this.observeComponentCreation2((elmtId, isInitialRender) => {
-            Text.create('+');
-            Text.fontSize(20);
-            Text.fontColor(this.canPlus ? '#2E5F43' : '#CFCFCF');
-        }, Text);
-        Text.pop();
-        Row.pop();
+                else {
+                    this.updateStateVarsOfChildByElmtId(elmtId, {
+                        sign: '+', active: this.canPlus
+                    });
+                }
+            }, { name: "StepperKey" });
+        }
+        // 外框：与 SegmentedControl 同一套卡片式外壳
         Row.pop();
         Row.pop();
     }
@@ -549,7 +660,7 @@ class SwitchRow extends ViewPU {
         {
             this.observeComponentCreation2((elmtId, isInitialRender) => {
                 if (isInitialRender) {
-                    let componentCall = new SwitchChip(this, { on: this.on, onChange: this.onChange }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 144, col: 7 });
+                    let componentCall = new SwitchChip(this, { on: this.on, onChange: this.onChange }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 166, col: 7 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -751,21 +862,12 @@ export class AppearanceSettingsView extends ViewPU {
     }
     initialRender() {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
+            // 外层 SettingsView 已提供 Scroll 与统一页边距（16 / 16 / 16 / 104），
+            // 这里不再嵌套 Scroll、不再自带背景色和左右 padding。
             Column.create();
+            // 外层 SettingsView 已提供 Scroll 与统一页边距（16 / 16 / 16 / 104），
+            // 这里不再嵌套 Scroll、不再自带背景色和左右 padding。
             Column.width('100%');
-            Column.height('100%');
-            Column.backgroundColor('#F5F7F6');
-        }, Column);
-        this.observeComponentCreation2((elmtId, isInitialRender) => {
-            Scroll.create();
-            Scroll.width('100%');
-            Scroll.layoutWeight(1);
-            Scroll.align(Alignment.Top);
-        }, Scroll);
-        this.observeComponentCreation2((elmtId, isInitialRender) => {
-            Column.create();
-            Column.width('100%');
-            Column.padding({ left: 16, right: 16, top: 8, bottom: 104 });
         }, Column);
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Column.create();
@@ -778,7 +880,7 @@ export class AppearanceSettingsView extends ViewPU {
         {
             this.observeComponentCreation2((elmtId, isInitialRender) => {
                 if (isInitialRender) {
-                    let componentCall = new SettingsSectionTitle(this, { title: '界面', accent: true }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 313, col: 13 });
+                    let componentCall = new SettingsSectionTitle(this, { title: '界面', accent: true }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 335, col: 9 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -802,7 +904,7 @@ export class AppearanceSettingsView extends ViewPU {
                         label: '显示模式', labelSize: uiFont(14), options: ['system', 'light', 'dark'],
                         labels: ['跟随系统', '浅色', '深色'], selected: this.config.displayMode,
                         onSelect: (v: string): void => { this.setDisplayMode(v); }
-                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 314, col: 13 });
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 336, col: 13 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -827,7 +929,7 @@ export class AppearanceSettingsView extends ViewPU {
         {
             this.observeComponentCreation2((elmtId, isInitialRender) => {
                 if (isInitialRender) {
-                    let componentCall = new SettingsDivider(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 319, col: 13 });
+                    let componentCall = new SettingsDivider(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 341, col: 13 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {};
@@ -846,7 +948,7 @@ export class AppearanceSettingsView extends ViewPU {
                         label: '界面字体', familyName: this.config.interfaceFont, kind: 'interface',
                         onImport: (kind: string): void => { this.importFont(kind as 'interface' | 'body'); },
                         onReset: (kind: string): void => { this.resetFont(kind as 'interface' | 'body'); }
-                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 320, col: 13 });
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 342, col: 13 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -869,7 +971,7 @@ export class AppearanceSettingsView extends ViewPU {
         {
             this.observeComponentCreation2((elmtId, isInitialRender) => {
                 if (isInitialRender) {
-                    let componentCall = new SettingsDivider(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 325, col: 13 });
+                    let componentCall = new SettingsDivider(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 347, col: 13 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {};
@@ -888,7 +990,7 @@ export class AppearanceSettingsView extends ViewPU {
                         label: '列表视图', labelSize: uiFont(14), options: ['card', 'compact'],
                         labels: ['卡片', '紧凑列表'], selected: this.config.listView,
                         onSelect: (v: string): void => { this.setListView(v); }
-                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 326, col: 13 });
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 348, col: 13 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -913,7 +1015,7 @@ export class AppearanceSettingsView extends ViewPU {
         {
             this.observeComponentCreation2((elmtId, isInitialRender) => {
                 if (isInitialRender) {
-                    let componentCall = new SettingsDivider(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 331, col: 13 });
+                    let componentCall = new SettingsDivider(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 353, col: 13 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {};
@@ -932,7 +1034,7 @@ export class AppearanceSettingsView extends ViewPU {
                         label: '沉浸式状态栏', subtitle: '隐藏系统状态栏，让页面内容延伸到屏幕顶部',
                         on: this.config.immersiveStatus,
                         onChange: (v: boolean): void => { this.setImmersive(v); }
-                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 332, col: 13 });
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 354, col: 13 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -961,7 +1063,7 @@ export class AppearanceSettingsView extends ViewPU {
         {
             this.observeComponentCreation2((elmtId, isInitialRender) => {
                 if (isInitialRender) {
-                    let componentCall = new SettingsSectionTitle(this, { title: '对话排版', accent: true }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 340, col: 13 });
+                    let componentCall = new SettingsSectionTitle(this, { title: '对话排版', accent: true }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 362, col: 13 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -985,7 +1087,7 @@ export class AppearanceSettingsView extends ViewPU {
                         label: '正文字体', familyName: this.config.bodyFont, kind: 'body',
                         onImport: (kind: string): void => { this.importFont(kind as 'interface' | 'body'); },
                         onReset: (kind: string): void => { this.resetFont(kind as 'interface' | 'body'); }
-                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 341, col: 13 });
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 363, col: 13 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -1008,7 +1110,7 @@ export class AppearanceSettingsView extends ViewPU {
         {
             this.observeComponentCreation2((elmtId, isInitialRender) => {
                 if (isInitialRender) {
-                    let componentCall = new SettingsDivider(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 346, col: 13 });
+                    let componentCall = new SettingsDivider(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 368, col: 13 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {};
@@ -1029,7 +1131,7 @@ export class AppearanceSettingsView extends ViewPU {
                         canPlus: this.config.bodyFontSize < FONT_SIZE_MAX,
                         onMinus: (): void => { this.stepFontSize(-1); },
                         onPlus: (): void => { this.stepFontSize(1); }
-                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 347, col: 13 });
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 369, col: 13 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -1056,7 +1158,7 @@ export class AppearanceSettingsView extends ViewPU {
         {
             this.observeComponentCreation2((elmtId, isInitialRender) => {
                 if (isInitialRender) {
-                    let componentCall = new SettingsDivider(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 354, col: 13 });
+                    let componentCall = new SettingsDivider(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 376, col: 13 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {};
@@ -1077,7 +1179,7 @@ export class AppearanceSettingsView extends ViewPU {
                         canPlus: this.config.lineHeight < LINE_HEIGHT_MAX - 0.001,
                         onMinus: (): void => { this.stepLineHeight(-0.1); },
                         onPlus: (): void => { this.stepLineHeight(0.1); }
-                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 355, col: 13 });
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 377, col: 13 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -1104,7 +1206,7 @@ export class AppearanceSettingsView extends ViewPU {
         {
             this.observeComponentCreation2((elmtId, isInitialRender) => {
                 if (isInitialRender) {
-                    let componentCall = new SettingsDivider(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 362, col: 13 });
+                    let componentCall = new SettingsDivider(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 384, col: 13 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {};
@@ -1125,7 +1227,7 @@ export class AppearanceSettingsView extends ViewPU {
                         canPlus: this.config.paragraphSpacing < PARA_MAX,
                         onMinus: (): void => { this.stepParagraph(-2); },
                         onPlus: (): void => { this.stepParagraph(2); }
-                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 363, col: 13 });
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/AppearanceSettingsView.ets", line: 385, col: 13 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -1169,8 +1271,8 @@ export class AppearanceSettingsView extends ViewPU {
         }, Text);
         // 页脚说明：左边缘与白卡对齐，字号 12、行高 1.5
         Text.pop();
-        Column.pop();
-        Scroll.pop();
+        // 外层 SettingsView 已提供 Scroll 与统一页边距（16 / 16 / 16 / 104），
+        // 这里不再嵌套 Scroll、不再自带背景色和左右 padding。
         Column.pop();
     }
     rerender() {

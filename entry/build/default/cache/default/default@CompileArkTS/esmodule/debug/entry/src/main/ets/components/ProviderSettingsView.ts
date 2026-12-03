@@ -11,6 +11,8 @@ interface ProviderSettingsView_Params {
     selectedModel?: string;
     hint?: string;
     dao?: ProviderDao;
+    /** 详情页开合上报给外层标题栏：标题随「列表 / 新增 / 编辑」切换 */
+    onDetailChange?: (open: boolean, editing: boolean) => void;
 }
 import type { Provider } from '../model/MemoryModel';
 import { ProviderDao } from "@normalized:N&&&entry/src/main/ets/data/ProviderDao&";
@@ -30,6 +32,7 @@ export class ProviderSettingsView extends ViewPU {
         this.__selectedModel = new ObservedPropertySimplePU('', this, "selectedModel");
         this.__hint = new ObservedPropertySimplePU('', this, "hint");
         this.dao = new ProviderDao();
+        this.onDetailChange = (): void => { };
         this.setInitiallyProvidedValue(params);
         this.finalizeConstruction();
     }
@@ -60,6 +63,9 @@ export class ProviderSettingsView extends ViewPU {
         }
         if (params.dao !== undefined) {
             this.dao = params.dao;
+        }
+        if (params.onDetailChange !== undefined) {
+            this.onDetailChange = params.onDetailChange;
         }
     }
     updateStateVars(params: ProviderSettingsView_Params) {
@@ -143,12 +149,14 @@ export class ProviderSettingsView extends ViewPU {
         this.__hint.set(newValue);
     }
     private dao: ProviderDao;
+    /** 详情页开合上报给外层标题栏：标题随「列表 / 新增 / 编辑」切换 */
+    private onDetailChange: (open: boolean, editing: boolean) => void;
     aboutToAppear(): void {
         this.refresh();
         // 服务商详情子页：返回键先关详情
         backNav.register('providerDetail', (): boolean => {
             if (this.showDetail) {
-                this.showDetail = false;
+                this.setDetail(false, false);
                 return true;
             }
             return false;
@@ -156,6 +164,10 @@ export class ProviderSettingsView extends ViewPU {
     }
     aboutToDisappear(): void {
         backNav.unregister('providerDetail');
+    }
+    private setDetail(open: boolean, editing: boolean): void {
+        this.showDetail = open;
+        this.onDetailChange(open, editing);
     }
     private async refresh(): Promise<void> {
         await this.dao.ensureSeed();
@@ -168,7 +180,7 @@ export class ProviderSettingsView extends ViewPU {
         this.apiKey = '';
         this.selectedModel = '';
         this.hint = '';
-        this.showDetail = true;
+        this.setDetail(true, false);
     }
     private openEdit(p: Provider): void {
         this.editingId = p.id ?? 0;
@@ -177,7 +189,7 @@ export class ProviderSettingsView extends ViewPU {
         this.apiKey = p.apiKey;
         this.selectedModel = p.selectedModel;
         this.hint = '';
-        this.showDetail = true;
+        this.setDetail(true, true);
     }
     private async save(): Promise<void> {
         const n: string = this.name.trim();
@@ -206,7 +218,7 @@ export class ProviderSettingsView extends ViewPU {
         else {
             await this.dao.insert(item);
         }
-        this.showDetail = false;
+        this.setDetail(false, false);
         await this.refresh();
         this.getUIContext().getPromptAction().showToast({ message: '已保存' });
     }
@@ -299,7 +311,9 @@ export class ProviderSettingsView extends ViewPU {
     }
     listPage(parent = null) {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
-            Column.create({ space: 14 });
+            // 卡片间距 12 与其它设置子页一致（原来是 14，比全站松一档）
+            Column.create({ space: 12 });
+            // 卡片间距 12 与其它设置子页一致（原来是 14，比全站松一档）
             Column.width('100%');
         }, Column);
         this.observeComponentCreation2((elmtId, isInitialRender) => {
@@ -337,6 +351,7 @@ export class ProviderSettingsView extends ViewPU {
             Text.textAlign(TextAlign.Center);
         }, Text);
         Text.pop();
+        // 卡片间距 12 与其它设置子页一致（原来是 14，比全站松一档）
         Column.pop();
     }
     detailPage(parent = null) {
@@ -345,29 +360,27 @@ export class ProviderSettingsView extends ViewPU {
             Column.width('100%');
         }, Column);
         this.observeComponentCreation2((elmtId, isInitialRender) => {
-            Row.create({ space: 8 });
-            Row.width('100%');
-            Row.margin({ bottom: 4 });
-        }, Row);
-        this.observeComponentCreation2((elmtId, isInitialRender) => {
-            Text.create('‹');
-            Text.fontSize(26);
-            Text.fontColor('#059669');
-            Text.width(24);
-            Text.height(34);
-            Text.textAlign(TextAlign.Center);
-            Text.onClick((): void => { this.showDetail = false; });
+            // 标题栏统一由外层提供（‹ 返回 + 编辑/添加服务商），这里不再叠第二层返回箭头：
+            // 旧版「‹ 服务商管理 / ‹ 编辑服务商」两级标题压在一起，既占高度信息也重复。
+            Text.create(this.editingId > 0
+                ? '改完点保存即刻生效。密钥只存在本机，不会上传到别处。'
+                : '填好名称、接口地址和 Key 就能开始对话。密钥只存在本机，不会上传到别处。');
+            // 标题栏统一由外层提供（‹ 返回 + 编辑/添加服务商），这里不再叠第二层返回箭头：
+            // 旧版「‹ 服务商管理 / ‹ 编辑服务商」两级标题压在一起，既占高度信息也重复。
+            Text.fontSize(12);
+            // 标题栏统一由外层提供（‹ 返回 + 编辑/添加服务商），这里不再叠第二层返回箭头：
+            // 旧版「‹ 服务商管理 / ‹ 编辑服务商」两级标题压在一起，既占高度信息也重复。
+            Text.fontColor('#8C8C8C');
+            // 标题栏统一由外层提供（‹ 返回 + 编辑/添加服务商），这里不再叠第二层返回箭头：
+            // 旧版「‹ 服务商管理 / ‹ 编辑服务商」两级标题压在一起，既占高度信息也重复。
+            Text.lineHeight(18);
+            // 标题栏统一由外层提供（‹ 返回 + 编辑/添加服务商），这里不再叠第二层返回箭头：
+            // 旧版「‹ 服务商管理 / ‹ 编辑服务商」两级标题压在一起，既占高度信息也重复。
+            Text.width('100%');
         }, Text);
+        // 标题栏统一由外层提供（‹ 返回 + 编辑/添加服务商），这里不再叠第二层返回箭头：
+        // 旧版「‹ 服务商管理 / ‹ 编辑服务商」两级标题压在一起，既占高度信息也重复。
         Text.pop();
-        this.observeComponentCreation2((elmtId, isInitialRender) => {
-            Text.create(this.editingId > 0 ? '编辑服务商' : '添加服务商');
-            Text.fontSize(18);
-            Text.fontWeight(FontWeight.Medium);
-            Text.letterSpacing(0.6);
-            Text.fontColor('#232323');
-        }, Text);
-        Text.pop();
-        Row.pop();
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Column.create({ space: 14 });
             Column.width('100%');

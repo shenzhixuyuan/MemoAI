@@ -280,21 +280,16 @@ export class VoiceSettingsView extends ViewPU {
     }
     initialRender() {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
+            // 外层 SettingsView 已经提供 Scroll 和统一的页边距，这里不再嵌一层 Scroll
+            // （双层滚动会互相抢手势），也不再自带左右/top padding。
             Column.create();
+            // 外层 SettingsView 已经提供 Scroll 和统一的页边距，这里不再嵌一层 Scroll
+            // （双层滚动会互相抢手势），也不再自带左右/top padding。
             Column.width('100%');
-            Column.layoutWeight(1);
         }, Column);
         this.observeComponentCreation2((elmtId, isInitialRender) => {
-            Scroll.create();
-            Scroll.width('100%');
-            Scroll.layoutWeight(1);
-            Scroll.align(Alignment.Top);
-            Scroll.scrollBar(BarState.Off);
-        }, Scroll);
-        this.observeComponentCreation2((elmtId, isInitialRender) => {
             Column.create();
             Column.width('100%');
-            Column.padding({ left: 16, right: 16, top: 12, bottom: 104 });
             Column.alignItems(HorizontalAlign.Start);
         }, Column);
         this.observeComponentCreation2((elmtId, isInitialRender) => {
@@ -308,7 +303,7 @@ export class VoiceSettingsView extends ViewPU {
         {
             this.observeComponentCreation2((elmtId, isInitialRender) => {
                 if (isInitialRender) {
-                    let componentCall = new SettingsSectionTitle(this, { title: '播放音色' }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/VoiceSettingsView.ets", line: 192, col: 11 });
+                    let componentCall = new SettingsSectionTitle(this, { title: '播放音色' }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/VoiceSettingsView.ets", line: 193, col: 11 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -333,7 +328,7 @@ export class VoiceSettingsView extends ViewPU {
                         labels: ['女声', '男声'],
                         selected: String(this.config.person),
                         onSelect: (v: string): void => { this.setPerson(v); }
-                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/VoiceSettingsView.ets", line: 193, col: 11 });
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/VoiceSettingsView.ets", line: 194, col: 11 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -359,7 +354,7 @@ export class VoiceSettingsView extends ViewPU {
         {
             this.observeComponentCreation2((elmtId, isInitialRender) => {
                 if (isInitialRender) {
-                    let componentCall = new SettingsDivider(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/VoiceSettingsView.ets", line: 200, col: 11 });
+                    let componentCall = new SettingsDivider(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/VoiceSettingsView.ets", line: 201, col: 11 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {};
@@ -430,7 +425,7 @@ export class VoiceSettingsView extends ViewPU {
                         labels: ['稍慢', '标准', '稍快'],
                         selected: this.speedId(),
                         onSelect: (v: string): void => { this.setSpeed(v); }
-                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/VoiceSettingsView.ets", line: 217, col: 11 });
+                    }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/VoiceSettingsView.ets", line: 218, col: 11 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -456,7 +451,7 @@ export class VoiceSettingsView extends ViewPU {
         {
             this.observeComponentCreation2((elmtId, isInitialRender) => {
                 if (isInitialRender) {
-                    let componentCall = new SettingsDivider(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/VoiceSettingsView.ets", line: 224, col: 11 });
+                    let componentCall = new SettingsDivider(this, {}, undefined, elmtId, () => { }, { page: "entry/src/main/ets/components/VoiceSettingsView.ets", line: 225, col: 11 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {};
@@ -527,11 +522,12 @@ export class VoiceSettingsView extends ViewPU {
             Text.fontColor('#8C8C8C');
             Text.lineHeight(18);
             Text.width('100%');
-            Text.padding({ left: 4, right: 4, top: 10 });
+            Text.padding({ left: 4, right: 4, top: 12 });
         }, Text);
         Text.pop();
         Column.pop();
-        Scroll.pop();
+        // 外层 SettingsView 已经提供 Scroll 和统一的页边距，这里不再嵌一层 Scroll
+        // （双层滚动会互相抢手势），也不再自带左右/top padding。
         Column.pop();
     }
     rerender() {

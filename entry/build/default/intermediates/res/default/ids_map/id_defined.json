@@ -131,5 +131,17 @@
 			"type":	"media",
 			"name":	"ic_star",
 			"id":	"0x01000020"
+		}, {
+			"type":	"media",
+			"name":	"ic_code",
+			"id":	"0x01000021"
+		}, {
+			"type":	"media",
+			"name":	"ic_robot",
+			"id":	"0x01000022"
+		}, {
+			"type":	"media",
+			"name":	"ic_robot_hero",
+			"id":	"0x01000023"
 		}]
 }
