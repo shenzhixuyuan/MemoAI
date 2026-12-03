@@ -450,3 +450,13 @@ HarmonyOS API 26 原生 APP「记忆伙伴」：大模型文字/语音聊天 + �
 - 修坑：`calc(100% - 36px)` 的 px 是物理像素（≈12vp），卡片超宽被裁 → 改 `width('100%') + padding`。
 - 我的记忆正文 3 行 → 2 行。
 - 验证：正文点击进编辑页；弹层左右留白对称、点空白收起、新建文件夹输入框可展开；临时把限高改 150 验证内部滚动可用后恢复 460。
+
+### MemoAI 改名 + 关于页 + 空态指引（2026-11-29 夜）
+
+- 应用名改 **MemoAI**（AppScope/entry 的 string.json + 设置页页脚 + system prompt）；bundleName 不动。
+- 新增 `components/AboutView.ets`：机器人品牌头 + 版本胶囊 + 开源许可 / 开源仓库两行；仓库行用 `startAbility(viewData+browsable)` 拉起系统浏览器（真机实测直接打开 GitHub 仓库页）。
+- 「关于」分组收成一行 `关于 / MemoAI`；`licenseFrom` 保证许可页返回回到「关于」。
+- 空态改成 3 条操作指引；未配 Key 时「去配置」直达服务商页（`navTab` + `settingsPanel` 两个 StorageLink 消费即清）；配好显示灰色「已配置」。加 `historyLoaded` 门闩消除冷启闪空态。
+- 应用图标换成机器人：新增 `ic_robot.svg`（线性 24）、`ic_robot_hero.svg`（彩色 96），`app_icon.png` 用 PIL 按同一造型重绘 1024×1024（淡薄荷渐变底 + 墨绿描边 + 白色脸），桌面实测清晰。
+- 已知遗留：`ic_*_fill.svg` 这类纯填充图标 colorFilter 不生效、渲染成黑色，新界面统一改用线性图标。
+- 修正：空态 Key 状态改用 `ProviderDao.getEnabled()`（`ConfigService.isConfigured()` 是旧单服务商字段，会误报未配置）。

@@ -185,8 +185,9 @@ export struct VoiceSettingsView {
   }
 
   build() {
+    // 外层 SettingsView 已经提供 Scroll 和统一的页边距，这里不再嵌一层 Scroll
+    // （双层滚动会互相抢手势），也不再自带左右/top padding。
     Column() {
-      Scroll() {
       Column() {
         Column() {
           SettingsSectionTitle({ title: '播放音色' })
@@ -253,15 +254,11 @@ export struct VoiceSettingsView {
 
         Text(this.noteText())
           .fontSize(12).fontColor('#8C8C8C').lineHeight(18)
-          .width('100%').padding({ left: 4, right: 4, top: 10 })
+          .width('100%').padding({ left: 4, right: 4, top: 12 })
       }
       .width('100%')
-      .padding({ left: 16, right: 16, top: 12, bottom: 104 })
       .alignItems(HorizontalAlign.Start)
     }
-      .width('100%').layoutWeight(1).align(Alignment.Top)
-      .scrollBar(BarState.Off)
-    }
-    .width('100%').layoutWeight(1)
+    .width('100%')
   }
 }

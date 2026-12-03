@@ -9,6 +9,7 @@ import { VoiceSettingsView } from './VoiceSettingsView';
 import { CommandHelpView } from './CommandHelpView';
 import { ChatParamSettingsView } from './ChatParamSettingsView';
 import { LicenseView } from './LicenseView';
+import { AboutView } from './AboutView';
 import { AppDialog } from './AppDialog';
 import { LineIcon } from './LineIcon';
 import { backNav } from '../service/BackNavService';
@@ -26,11 +27,13 @@ struct SettingRow {
   build() {
     Row({ space: 12 }) {
       Row() {
+        // 统一线性图标：实心版（ic_*_fill）在真机上 colorFilter 不生效，会渲染成纯黑块，
+        // 与「外观设置 / 关于」的绿色线性图标并排时割裂。所有入口一律走线性版。
         LineIcon({
           name: this.icon,
           color: '#059669',
           iconSize: 19,
-          filled: true
+          filled: false
         })
       }
       .width(36).height(36).borderRadius(11)
@@ -66,33 +69,6 @@ struct SettingRow {
 }
 
 /**
- * 只读信息行：左标签 + 右侧取值，没有箭头、不响应点击（版本号这类纯展示项）。
- * 读屏时合成一句「版本号，1.0.0」，不拆成两个焦点。
- */
-@Component
-struct InfoRow {
-  @Prop label: string = '';
-  @Prop value: string = '';
-
-  build() {
-    Row({ space: 12 }) {
-      Text(this.label).fontSize(uiFont(15)).fontColor('#232323').lineHeight(uiFont(21))
-        .accessibilityRole(AccessibilityRoleType.TEXT).accessibilityLevel('no')
-      Blank()
-      Text(this.value).fontSize(uiFont(14)).fontColor('#8C8C8C').lineHeight(uiFont(20))
-        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-        .accessibilityRole(AccessibilityRoleType.TEXT).accessibilityLevel('no')
-    }
-    .width('100%').padding({ left: 14, right: 14, top: 13, bottom: 13 })
-    .alignItems(VerticalAlign.Center)
-    .accessibilityGroup(true)
-    .accessibilityRole(AccessibilityRoleType.TEXT)
-    .accessibilityLevel('yes')
-    .accessibilityText(this.label + (this.value.length > 0 ? '，' + this.value : ''))
-  }
-}
-
-/**
  * “我的”页：服务商 / WebDAV / 记忆管理 / 头像 / 音色 / 外观 / 命令速查。
  * 子页面用整页覆盖方式实现（同一个组件上叠多个 bindSheet 会互相冲突，导致点不进去）。
  */
@@ -119,8 +95,15 @@ export struct SettingsView {
   @StorageLink(Events.MEMORY_CHANGED) @Watch('onMemoryChanged') memoryVersion: number = 0;
   /** 每次切到「我的」Tab 都会自增，保证记忆条数与列表是最新的 */
   @StorageLink('settingsEnter') @Watch('onMemoryChanged') settingsEnter: number = 0;
-  /** 当前包版本号，取自 package 里的 versionName（关于分组展示） */
+  /** 其它页面（如对话空态）要求直接打开某个设置子页：写进来、这里消费掉 */
+  @StorageLink('settingsPanel') @Watch('onExternalPanel') externalPanel: string = '';
+  /** 当前包版本号，取自 package 里的 versionName（关于页展示） */
   @State versionName: string = '';
+  /** 服务商面板当前是否停在详情页 / 是编辑还是新增（由子组件回调，用于标题栏文案） */
+  @State providerDetailOpen: boolean = false;
+  @State providerEditing: boolean = false;
+  /** 从「关于」进的开源许可，返回时应该退回「关于」而不是设置首页 */
+  @State licenseFrom: string = '';
 
   private memoryService: MemoryService = new MemoryService();
 
@@ -149,6 +132,11 @@ export struct SettingsView {
       }
       if (this.panel === 'memoryEdit') {
         this.panel = 'memory';
+        return true;
+      }
+      if (this.panel === 'license') {
+        // 许可页可能是从「关于」进来的，按来源退回
+        this.panel = this.licenseFrom;
         return true;
       }
       if (this.panel.length > 0) {
@@ -183,6 +171,37 @@ export struct SettingsView {
   /** 记忆变更事件：Tabs 切换不会触发 aboutToAppear，只能靠广播刷新 */
   onMemoryChanged(): void {
     this.refresh();
+  }
+
+  /** 消费外部（对话空态「去配置」）发来的子页请求 */
+  onExternalPanel(): void {
+    const target: string = this.externalPanel;
+    if (target.length === 0) {
+      return;
+    }
+    this.externalPanel = '';
+    this.hint = '';
+    if (target === 'memory') {
+      this.refresh();
+    }
+    this.panel = target;
+  }
+
+  /** 子页返回：编辑类回列表，许可回来源页，其余回设置首页 */
+  private goBackPanel(): void {
+    if (this.panel === 'add' || this.panel === 'memoryEdit') {
+      this.panel = 'memory';
+      return;
+    }
+    if (this.panel === 'license') {
+      this.panel = this.licenseFrom;
+      return;
+    }
+    // 服务商详情是面板内的二级页：标题栏的返回先关详情、退回列表，再点一次才退出面板
+    if (this.panel === 'providers' && backNav.popFor('providerDetail')) {
+      return;
+    }
+    this.panel = '';
   }
 
   private async addMemory(): Promise<void> {
@@ -271,11 +290,18 @@ export struct SettingsView {
     if (key === 'memory') {
       this.refresh(); // 打开时再取一次，避免事件与打开顺序造成空列表
     }
+    this.licenseFrom = key === 'license' ? this.panel : '';
     this.panel = key;
   }
 
   private panelTitle(): string {
-    if (this.panel === 'providers') { return '服务商管理'; }
+    if (this.panel === 'providers') {
+      // 详情页是服务商面板内的二级页，标题跟着切换，避免和列表页共用「服务商管理」造成层级混乱
+      if (this.providerDetailOpen) {
+        return this.providerEditing ? '编辑服务商' : '添加服务商';
+      }
+      return '服务商管理';
+    }
     if (this.panel === 'webdav') { return 'WebDAV 同步'; }
     if (this.panel === 'memory') { return '我的记忆'; }
     if (this.panel === 'memoryEdit') { return '编辑记忆'; }
@@ -285,6 +311,7 @@ export struct SettingsView {
     if (this.panel === 'voice') { return '播放音色'; }
     if (this.panel === 'commands') { return '对话命令速查'; }
     if (this.panel === 'conversation') { return '对话参数'; }
+    if (this.panel === 'about') { return '关于'; }
     if (this.panel === 'license') { return '开源许可'; }
     return '设置';
   }
@@ -458,10 +485,9 @@ export struct SettingsView {
 
             this.groupLabel('关于')
             Column({ space: 0 }) {
-              InfoRow({ label: '版本号', value: this.versionName })
               SettingRow({
-                icon: 'note', title: '开源许可', subtitle: 'MIT 许可证全文',
-                onTap: (): void => { this.onRowClick('license'); }
+                icon: 'robot', title: '关于', subtitle: 'MemoAI',
+                onTap: (): void => { this.onRowClick('about'); }
               })
             }
             .width('100%').padding({ top: 6, bottom: 6 })
@@ -483,7 +509,7 @@ export struct SettingsView {
               Text(this.hint).fontSize(uiFont(12)).fontColor('#10B981').padding({ left: 4 })
             }
 
-            Text('Memo酒馆 · 数据默认仅存本机')
+            Text('MemoAI · 数据默认仅存本机')
               .fontSize(uiFont(11)).fontColor('#B3B3B3').width('100%').textAlign(TextAlign.Center).padding({ top: 6 })
           }
           .width('100%').padding({ left: 16, right: 16, top: 4, bottom: 104 })
@@ -497,9 +523,7 @@ export struct SettingsView {
           Row({ space: 8 }) {
             Text('‹').fontSize(uiFont(26)).fontColor('#059669').width(24).height(34)
               .textAlign(TextAlign.Center)
-              .onClick((): void => {
-                this.panel = (this.panel === 'add' || this.panel === 'memoryEdit') ? 'memory' : '';
-              })
+              .onClick((): void => { this.goBackPanel(); })
             Text(this.panelTitle()).fontSize(uiFont(18)).fontWeight(FontWeight.Medium)
               .letterSpacing(0.6).fontColor('#232323')
           }
@@ -510,9 +534,16 @@ export struct SettingsView {
             this.memoryEditor()
           } else {
             Scroll() {
-              Column({ space: 12 }) {
+              // 设置子页的统一间距规范收口在这里，子组件内部不再自带左右/顶部内边距：
+              // 页边距 16 · 标题栏到首张卡片 16 · 卡片之间 12 · 底部留 104 避开悬浮导航。
+              Column() {
                 if (this.panel === 'providers') {
-                  ProviderSettingsView()
+                  ProviderSettingsView({
+                    onDetailChange: (open: boolean, editing: boolean): void => {
+                      this.providerDetailOpen = open;
+                      this.providerEditing = editing;
+                    }
+                  })
                 } else if (this.panel === 'avatars') {
                   AvatarSettingsView()
                 } else if (this.panel === 'voice') {
@@ -523,11 +554,20 @@ export struct SettingsView {
                   CommandHelpView()
                 } else if (this.panel === 'conversation') {
                   ChatParamSettingsView()
+                } else if (this.panel === 'about') {
+                  AboutView({
+                    versionName: this.versionName,
+                    onOpenLicense: (): void => {
+                      this.licenseFrom = 'about';
+                      this.panel = 'license';
+                    }
+                  })
                 } else if (this.panel === 'license') {
                   LicenseView()
                 } else if (this.panel === 'webdav') {
+                  // 白卡的内边距由 WebDavView 自己给（16），这里只负责卡片外观，避免双层 padding
                   Column() { WebDavView() }
-                    .width('100%').padding(16).backgroundColor('#FFFFFF').borderRadius(16)
+                    .width('100%').backgroundColor('#FFFFFF').borderRadius(16)
                     .shadow({ radius: 16, color: '#0A000000', offsetY: 4 })
                 } else if (this.panel === 'memory') {
                 Column({ space: 12 }) {
@@ -602,7 +642,7 @@ export struct SettingsView {
                   .width('100%')
                 }
               }
-              .width('100%').padding({ left: 16, right: 16, top: 4, bottom: 104 })
+              .width('100%').padding({ left: 16, right: 16, top: 16, bottom: 104 })
             }.width('100%').layoutWeight(1).align(Alignment.Top)
           }
         }

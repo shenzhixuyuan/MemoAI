@@ -288,7 +288,7 @@ export struct AvatarSettingsView {
           .fontSize(uiFont(12)).fontColor('#8C8C8C').lineHeight(uiFont(18))
           .width('100%').padding({ top: 12 })
       }
-      .width('100%').padding({ left: 16, right: 16, top: 4, bottom: 16 })
+      .width('100%')
       .alignItems(HorizontalAlign.Start)
 
       // 移动/缩放裁剪页整页覆盖；取消不改动头像，完成才落库

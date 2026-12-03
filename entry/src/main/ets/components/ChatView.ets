@@ -1,7 +1,8 @@
 import { common } from '@kit.AbilityKit';
 import { pasteboard } from '@kit.BasicServicesKit';
-import { ChatMessage, MemoryItem } from '../model/MemoryModel';
+import { ChatMessage, MemoryItem, Provider } from '../model/MemoryModel';
 import { ChatDao } from '../data/ChatDao';
+import { ProviderDao } from '../data/ProviderDao';
 import { MemoryService, MemoryCommandKind, ContextBuildResult } from '../service/MemoryService';
 import { LlmService, StreamController, ChatHistoryItem } from '../service/LlmService';
 import { SpeechService } from '../service/SpeechService';
@@ -64,6 +65,12 @@ export struct ChatView {
   @State headerTop: number = 0;
   /** 聊天列表的实测宽度（vp）：气泡宽度按它直接算，不再靠层层百分比换算 */
   @State listWidth: number = 0;
+  /** API Key 是否已配好：空态里据此决定要不要给「去配置」入口 */
+  @State llmReady: boolean = true;
+  /** 历史消息是否已从库里读出来：没读完就渲染空态，冷启会先闪一下操作指引再跳出消息 */
+  @State historyLoaded: boolean = false;
+  /** 从「我的」页回来时重新确认一次配置状态（Tabs 不会重跑 aboutToAppear） */
+  @StorageLink('settingsEnter') @Watch('refreshReady') settingsEnter: number = 0;
 
   /** 行距换算成实际行高：字号 × 倍数（1.2~2.4），与便签、记忆正文共用同一套换算 */
   private lineHeightValue(): number {
@@ -120,6 +127,23 @@ export struct ChatView {
     return Math.floor(cur.getTime() / 60000) !== Math.floor(prev.getTime() / 60000);
   }
 
+  /**
+   * 空态用：Key 没配时不要再让用户猜为什么发不出去。
+   * 判断依据必须是「当前启用的服务商」（和 LlmService.resolveActiveConfig 同一条路），
+   * 不能用 ConfigService 里那套旧的单服务商字段 —— 多服务商之后它是空的，会误报「没配」。
+   */
+  async refreshReady(): Promise<void> {
+    await this.providerDao.ensureSeed();
+    const provider: Provider | undefined = await this.providerDao.getEnabled();
+    this.llmReady = provider !== undefined && provider.apiKey.trim().length > 0;
+  }
+
+  /** 跳到「我的 → 服务商管理」：先写目标子页，再切 Tab，避免只落到设置首页 */
+  private goConfigure(): void {
+    AppStorage.setOrCreate('settingsPanel', 'providers');
+    AppStorage.setOrCreate('navTab', 2);
+  }
+
   reloadAvatars(): void {
     AvatarService.get().then((c): void => {
       this.myAvatar = c.mine;
@@ -150,6 +174,7 @@ export struct ChatView {
   }
 
   private chatDao: ChatDao = new ChatDao();
+  private providerDao: ProviderDao = new ProviderDao();
   private memoryService: MemoryService = new MemoryService();
   private llm: LlmService = new LlmService();
   private speech: SpeechService = new SpeechService();
@@ -165,6 +190,7 @@ export struct ChatView {
       this.headerTop = c.immersiveStatus ? 28 : 0;
     });
     this.reloadAvatars();
+    this.refreshReady();
     // 应用启动时恢复已导入的自定义字体
     const uiContext = this.getUIContext();
     AppearanceService.restoreFonts((name: string, path: string): void => {
@@ -189,6 +215,7 @@ export struct ChatView {
     };
     this.chatDao.listRecent(40).then((list: ChatMessage[]) => {
       this.messages = list;
+      this.historyLoaded = true;
       // 先拿到上下文边界再重建 history，避免边界之前的内容被当成上下文发出去
       ChatContextService.startAt().then((since: number): void => {
         this.contextStart = since;
@@ -549,6 +576,54 @@ export struct ChatView {
     this.clearDialog.open();
   }
 
+  /**
+   * 空态的操作指引行：图标砖 + 主标题 + 一行补充说明。
+   * action 非空时（仅「配好 API Key」这条、且确实没配）整行可点，直达服务商页。
+   */
+  @Builder
+  emptyTip(icon: string, title: string, sub: string, action: string) {
+    Row({ space: 10 }) {
+      Row() {
+        // 统一用线性图标：实心 SVG 在这台机器上 colorFilter 不生效，会渲染成黑块
+        LineIcon({ name: icon, color: '#059669', iconSize: 16, filled: false })
+      }
+      .width(30).height(30).borderRadius(9)
+      .justifyContent(FlexAlign.Center)
+      .backgroundColor('#ECFDF5')
+      .flexShrink(0)
+      .accessibilityLevel('no')
+
+      Column({ space: 1 }) {
+        Text(title).fontSize(13).fontWeight(FontWeight.Medium).fontColor('#232323')
+          .lineHeight(18).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+        Text(sub).fontSize(11).fontColor('#8C8C8C')
+          .lineHeight(16).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+      }
+      .alignItems(HorizontalAlign.Start).layoutWeight(1)
+      .accessibilityLevel('no')
+
+      if (action.length > 0) {
+        Text(action).fontSize(11)
+          .fontColor(action === '已配置' ? '#8C8C8C' : '#059669')
+          .padding({ left: 9, right: 9, top: 3, bottom: 3 })
+          .backgroundColor(action === '已配置' ? '#F2F4F3' : '#ECFDF5')
+          .borderRadius(9)
+          .flexShrink(0)
+          .accessibilityLevel('no')
+      }
+    }
+    .width('100%').padding({ left: 12, right: 12, top: 9, bottom: 9 })
+    .accessibilityGroup(true)
+    .accessibilityRole(AccessibilityRoleType.BUTTON)
+    .accessibilityLevel('yes')
+    .accessibilityText(title + '，' + sub + (action.length > 0 ? '，点击' + action : ''))
+    .onClick((): void => {
+      if (action === '去配置') {
+        this.goConfigure();
+      }
+    })
+  }
+
   build() {
     Column() {
       // 顶部栏：标题居中加粗，两侧等宽占位保证真正居中；底部 0.5vp 极细分割线
@@ -730,20 +805,43 @@ export struct ChatView {
           return (msg.id !== undefined ? 'm' + msg.id : 't' + msg.createdAt + '_' + index) + '_' + style;
         })
 
-        // 空态：一条消息都没有时给个起点。否则清空对话后是整屏空白，像加载失败
-        if (this.messages.length === 0 && !this.isStreaming) {
+        // 空态：不是一句干巴巴的「聊点什么」，而是把「怎么开始」直接摆出来
+        if (this.messages.length === 0 && !this.isStreaming && this.historyLoaded) {
           ListItem() {
-            Column({ space: 8 }) {
-              Text(this.aiInitial())
-                .fontSize(20).fontWeight(FontWeight.Medium).fontColor('#3E7153')
-                .width(56).height(56).borderRadius(28).backgroundColor('#E8F2EC')
-                .textAlign(TextAlign.Center).margin({ bottom: 6 })
+            Column({ space: 0 }) {
+              Stack() {
+                if (this.aiAvatar.length > 0) {
+                  Image(AvatarService.displayUri(this.aiAvatar))
+                    .width(52).height(52).borderRadius(26).objectFit(ImageFit.Cover)
+                } else {
+                  Text(this.aiInitial())
+                    .fontSize(19).fontWeight(FontWeight.Medium).fontColor('#3E7153')
+                }
+              }
+              .width(56).height(56).borderRadius(28).backgroundColor('#E8F2EC')
+              .margin({ bottom: 12 })
+              .accessibilityLevel('no')
+
               Text('和「' + this.aiName + '」聊点什么')
-                .fontSize(15).fontColor('#333333').fontWeight(FontWeight.Medium)
-              Text('长按话筒说话，松手结束；也可以直接打字')
-                .fontSize(12).fontColor('#8C8C8C').textAlign(TextAlign.Center)
+                .fontSize(16).fontColor('#232323').fontWeight(FontWeight.Medium)
+              Text('说过的会记住，下次不用重复')
+                .fontSize(12).fontColor('#8C8C8C').margin({ top: 4 })
+
+              Column({ space: 2 }) {
+                this.emptyTip('link', '配好 API Key 就能开始', '「我的 → 服务商管理」填 Key',
+                  this.llmReady ? '已配置' : '去配置')
+                this.emptyTip('mic', '长按话筒说话，松手结束', '也可以直接打字，点右侧发送', '')
+                this.emptyTip('note', '性格和偏好写进记忆', '说「记住…」，便签也能「喂给AI」', '')
+              }
+              .width('100%').padding({ top: 8, bottom: 8 })
+              .backgroundColor('#FFFFFF').borderRadius(16)
+              .shadow({ radius: 14, color: '#0A000000', offsetY: 4 })
+              .margin({ top: 20 })
+
+              Text('对话、记忆与便签只存本机')
+                .fontSize(11).fontColor('#B3B3B3').margin({ top: 14 })
             }
-            .width('100%').padding({ top: 110, left: 32, right: 32 })
+            .width('100%').padding({ top: 64, left: 24, right: 24 })
             .alignItems(HorizontalAlign.Center)
           }
         }

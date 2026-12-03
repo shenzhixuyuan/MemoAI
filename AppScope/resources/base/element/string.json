@@ -2,11 +2,11 @@
   "string": [
     {
       "name": "app_name",
-      "value": "Memo酒馆"
+      "value": "MemoAI"
     },
     {
       "name": "app_description",
-      "value": "个人信息库与AI记忆助手"
+      "value": "会记住你的 AI 伙伴"
     }
   ]
 }
