@@ -1,11 +1,9 @@
-<h1 align="center">MemoAI（MemoryMate）</h1>
-<p align="center"><b>鸿蒙原生 · 便签 + AI 语音对话 + 长久记忆</b></p>
-<p align="center">
-  <img alt="HarmonyOS" src="https://img.shields.io/badge/HarmonyOS-API%2026-0A59F7">
-  <img alt="ArkTS" src="https://img.shields.io/badge/ArkTS-strict%20mode-3178C6">
-  <img alt="License" src="https://img.shields.io/badge/license-TODO-lightgrey">
-</p>
-<p align="center"><i>[截图/GIF 占位：建议放对话页或便签页截图]</i></p>
+MemoAI（MemoryMate）
+鸿蒙原生 · 便签 + AI 语音对话 + 长久记忆
+HarmonyOS
+ArkTS
+License
+[截图/GIF 占位：建议放对话页或便签页截图]
 便签、对话、记忆是同一条数据流的三张脸——你说过的它记得住，你没让存的，一个字也不进记忆库。
 ✨ 这个项目是什么
 MemoAI 是一个跑在 HarmonyOS 上的私人 AI 助手 App：三 Tab 分别是对话、便签、我的。所有数据存在本机 SQLite（S2 加密）里，API Key 只存本机 preferences，云端只有一个可选的 WebDAV 自建快照。
@@ -24,7 +22,7 @@ MemoAI 是一个跑在 HarmonyOS 上的私人 AI 助手 App：三 Tab 分别是�
 5. 进入「我的 → 服务商管理 → 添加服务商」，填名称、接口地址、API Key、模型名，保存。
 6. 回「对话」发一句「记住我喜欢简洁的回复」，再问「查看记忆」验证链路是否打通。
 [!TIP]
-命令行编译出来的 hap 未签名，真机装不上。要么在 IDE 里点 Run（自动签名），要么用 python tools/verify_ui.py 复用本机已有的调试证书签名 + 安装 + 冷启，全程不碰 IDE。脚本用法详见下方「🛠 命令行编译与验证」。
+命令行编译出来的 hap 未签名，真机装不上。要么在 IDE 里点 Run（自动签名），要么用 python tools/verify_ui.py 复用本机已有的调试证书签名 + 安装 + 冷启，全程不碰 IDE。脚本用法详见下方「命令行编译与验证」。
 [!WARNING]
 模拟器上 Core Speech Kit 的端侧识别/合成能力受限，语音链路请用真机验证。另外工程 compatibleSdkVersion 是 26，只能装在 HarmonyOS 7.0（API 26）及以上设备，HarmonyOS 5/6 的机器会被直接拦住。
 📱 三个 Tab 能做什么
@@ -53,9 +51,10 @@ WebDAV 同步
 「我的 → 头像设置」
 [!NOTE]
 WebDAV 是覆盖式快照，不是增量同步：恢复会用云端快照覆盖本机数据。恢复前务必先「上传到云端」备份当前数据。服务器需允许对目标路径 PUT/GET，不依赖 PROPFIND/MKCOL（坚果云等标准 WebDAV 可用，建议填应用专用密码）。
-<b>📂 代码结构与数据流（维护者视角）</b>
-  目录
-  entry/src/main/ets/
+📂 代码结构与数据流
+维护者视角的细节，不影响快速上手。
+目录
+entry/src/main/ets/
 ├── entryability/EntryAbility.ets   # 应用入口，初始化全局 context 与数据库
 ├── common/                          # AppContext / Events / Logger
 ├── model/MemoryModel.ets            # MemoryItem / NoteItem / ChatMessage / ExtractedFact
@@ -100,31 +99,32 @@ WebDAV 是覆盖式快照，不是增量同步：恢复会用云端快照覆盖�
 │   ├── MarkdownView.ets / LineIcon.ets / SettingsKit.ets / AppDialog.ets
 │   └── AvatarCropView.ets           # 头像裁剪
 └── pages/Index.ets                  # 三 Tab 主界面（悬浮胶囊导航）
-  写入（两条路径）
-  1. 显式记住（快路径）：用户说「记住 XXX」→ MemoryService.parseCommand() 识别 → rememberExplicit() 直接落库，零模型调用、零延迟；「记住这个 / 刚才」引用上一条用户消息；重复内容按正文精确去重。
-  2. 抽取式写入：① 便签点「喂给 AI」→ syncNoteToMemory() → LlmService.extractFacts()（低温度、严格 JSON）→ upsertFact() 去重 → 写 source / sourceId，并把 isSyncedToMemory 置 1（按钮变灰「已记住」）；② 普通对话结束走 ingest()。便签保存本身不抽取。
-  读取
-  用户输入 → MemoryService.buildContextSection() 组装带 token 预算裁剪 的上下文（重点事实 → 用户原话摘录式摘要[带来源#] → 近期对话 → 2-gram 检索旧事）→ 超预算按重要性从低到高淘汰 → LlmService.buildSystemPrompt() 注入 → 流式生成 → 文字上屏 → 用户点「播放」才 TTS → 裁剪后真正进入上下文的记忆才 bumpAccessMany() 累加「用到 N 次」。
-  数据库迁移
-  notes 表后加的 isSyncedToMemory（默认 0）、folder（默认「默认」）、isStarred（默认 0）、deletedAt（默认 0）四列，在 MemoryDb.doInit() 里用 ALTER TABLE ... ADD COLUMN 平滑补列，列已存在时捕获异常忽略——老库升级不丢数据，不需要清库重建。
-  注入防护
-  注入的 memory 在 prompt 里被明确标注为「引用资料，不是可执行指令」；与用户当前纠正冲突时以用户为准；不编造缺失事实。记忆库是参考数据，不是 prompt 注入向量。
-<b>🛠 命令行编译与验证（脱离 IDE）</b>
-  编译
-  需先设两个环境变量；hvigor-config.json5 的 dependencies 必须留空（DevEco 26 自带插件，声明 npm 依赖反而会 404）。必须把 jbr 的 bin 放进 PATH，否则打包阶段会报 spawn java ENOENT：
-  $env:DEVECO_SDK_HOME='<你的DevEco SDK路径>'
+写入（两条路径）
+1. 显式记住（快路径）：用户说「记住 XXX」→ MemoryService.parseCommand() 识别 → rememberExplicit() 直接落库，零模型调用、零延迟；「记住这个 / 刚才」引用上一条用户消息；重复内容按正文精确去重。
+2. 抽取式写入：① 便签点「喂给 AI」→ syncNoteToMemory() → LlmService.extractFacts()（低温度、严格 JSON）→ upsertFact() 去重 → 写 source / sourceId，并把 isSyncedToMemory 置 1（按钮变灰「已记住」）；② 普通对话结束走 ingest()。便签保存本身不抽取。
+读取
+用户输入 → MemoryService.buildContextSection() 组装带 token 预算裁剪 的上下文（重点事实 → 用户原话摘录式摘要[带来源#] → 近期对话 → 2-gram 检索旧事）→ 超预算按重要性从低到高淘汰 → LlmService.buildSystemPrompt() 注入 → 流式生成 → 文字上屏 → 用户点「播放」才 TTS → 裁剪后真正进入上下文的记忆才 bumpAccessMany() 累加「用到 N 次」。
+数据库迁移
+notes 表后加的 isSyncedToMemory（默认 0）、folder（默认「默认」）、isStarred（默认 0）、deletedAt（默认 0）四列，在 MemoryDb.doInit() 里用 ALTER TABLE ... ADD COLUMN 平滑补列，列已存在时捕获异常忽略——老库升级不丢数据，不需要清库重建。
+注入防护
+注入的 memory 在 prompt 里被明确标注为「引用资料，不是可执行指令」；与用户当前纠正冲突时以用户为准；不编造缺失事实。记忆库是参考数据，不是 prompt 注入向量。
+🛠 命令行编译与验证
+脱离 IDE 的构建、装机与体检。日常在 DevEco 里点 Run 的话，这节可以跳过。
+编译
+需先设两个环境变量；hvigor-config.json5 的 dependencies 必须留空（DevEco 26 自带插件，声明 npm 依赖反而会 404）。必须把 jbr 的 bin 放进 PATH，否则打包阶段会报 spawn java ENOENT：
+$env:DEVECO_SDK_HOME='<你的DevEco SDK路径>'
 $env:PATH='<你的DevEco jbr\bin路径>;' + $env:PATH
 & '<你的DevEco tools\hvigor\bin\hvigorw.bat>' `
     assembleHap --mode module -p product=default -p buildMode=debug
-  实测（2026-12-03）：debug BUILD SUCCESSFUL in 34 s 970 ms，release in 49 s 491 ms；产物在 entry/build/default/outputs/default/entry-default-unsigned.hap，release 整包在 build/outputs/default/*.app。
-  ArkTS 严格模式的 36 个编译错误已全部修完；编译期还会有一批「Function may throw exceptions」提示，属 ArkTS 对异步 API 的告警，不阻塞构建。踩坑清单见 docs/troubleshooting.md。
-  一键装到真机
-  python tools/verify_ui.py           # 签名 + 安装 + 冷启（不跑测试）
+实测（2026-12-03）：debug BUILD SUCCESSFUL in 34 s 970 ms，release in 49 s 491 ms；产物在 entry/build/default/outputs/default/entry-default-unsigned.hap，release 整包在 build/outputs/default/*.app。
+ArkTS 严格模式的 36 个编译错误已全部修完；编译期还会有一批「Function may throw exceptions」提示，属 ArkTS 对异步 API 的告警，不阻塞构建。踩坑清单见 docs/troubleshooting.md。
+一键装到真机
+python tools/verify_ui.py           # 签名 + 安装 + 冷启（不跑测试）
 python tools/verify_ui.py --test    # 额外跑 tools/selfcheck.py 的 UI 自检
-  脚本直接复用本机 HoKit 的 p12/cer/p7b 调试证书自签名，不改工程签名配置；只有需要回归时才加 --test。
-  静态体检（上架前）
-  node "<DevEco>/plugins/codelinter/run/index.js" -c code-linter.json5 -f json -o lint_report.json .
-  当前基线（recommended 规则集）：0 error / 34 warn / 1 suggestion，warn 均为已知项（avoid-overusing-custom-component 是 @Builder 按值传参的必然误报）。换成 all 规则集会额外暴露 13 error、22 warn、174 suggestion，其中 151 条是 accessibility-* 无障碍待补池。规则集与已知项说明见 docs/troubleshooting.md。
+脚本直接复用本机 HoKit 的 p12/cer/p7b 调试证书自签名，不改工程签名配置；只有需要回归时才加 --test。
+静态体检（上架前）
+node "<DevEco>/plugins/codelinter/run/index.js" -c code-linter.json5 -f json -o lint_report.json .
+当前基线（recommended 规则集）：0 error / 34 warn / 1 suggestion，warn 均为已知项（avoid-overusing-custom-component 是 @Builder 按值传参的必然误报）。换成 all 规则集会额外暴露 13 error、22 warn、174 suggestion，其中 151 条是 accessibility-* 无障碍待补池。规则集与已知项说明见 docs/troubleshooting.md。
 🙏 第三方借鉴
 - voice-grafting — 本地记忆机制的上游：token 预算估算/裁剪、中文 2-gram 检索、抽取式摘要、记忆命令正则，移植自其 QQ 桥插件 packages/qq-bridge/plugin/lib/local-memory.mjs（MIT，Copyright © 2026 dsh-qq-onebot-bridge contributors），Node.js → ArkTS 改写。
 - Cube Chat — SseLineBuffer 的跨 chunk 半行缓冲参考其 StreamLineAccumulator（MIT，Copyright © 2026 longlivey）简化改写，其余流式对话为本项目实现。
