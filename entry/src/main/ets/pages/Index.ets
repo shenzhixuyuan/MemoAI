@@ -52,6 +52,9 @@ struct Index {
     this.currentTab = index;
     if (index === 0) {
       backNav.setActive('chat');
+      // 回到对话页要重新确认一次「Key 是否配好」：用户很可能刚在设置里删过 Key。
+      // 以前只在进入设置页时广播，方向反了，导致清空 Key 后仍显示「已配置」。
+      AppStorage.setOrCreate('chatEnter', Date.now());
     } else if (index === 1) {
       backNav.setActive('notes');
     } else {

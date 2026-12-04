@@ -1,7 +1,9 @@
 import { bundleManager } from '@kit.AbilityKit';
 import { MemoryService, MEMORY_CONTENT_MAX } from '../service/MemoryService';
 import { MemoryItem } from '../model/MemoryModel';
-import { WebDavView } from './WebDavView';
+import { BackupView } from './BackupView';
+import { LocalBackupView } from './LocalBackupView';
+import { WebDavBackupView } from './WebDavBackupView';
 import { ProviderSettingsView } from './ProviderSettingsView';
 import { AppearanceSettingsView } from './AppearanceSettingsView';
 import { AvatarSettingsView } from './AvatarSettingsView';
@@ -10,71 +12,22 @@ import { CommandHelpView } from './CommandHelpView';
 import { ChatParamSettingsView } from './ChatParamSettingsView';
 import { LicenseView } from './LicenseView';
 import { AboutView } from './AboutView';
+import { MemoryGuideView } from './MemoryGuideView';
 import { AppDialog } from './AppDialog';
-import { LineIcon } from './LineIcon';
 import { backNav } from '../service/BackNavService';
-import { AppearanceConfig, AppearanceService, uiFont } from '../service/AppearanceService';
+import { AppearanceConfig, AppearanceService, TITLE_PAGE, TITLE_SUB } from '../service/AppearanceService';
 import { Events } from '../common/Events';
-
-/** 设置入口行：图标砖 + 标题/副标题 + 箭头。独立组件，副标题（如「共 N 条」）变化能实时刷新 */
-@Component
-struct SettingRow {
-  @Prop icon: string = 'link';
-  @Prop title: string = '';
-  @Prop subtitle: string = '';
-  onTap: () => void = (): void => {};
-
-  build() {
-    Row({ space: 12 }) {
-      Row() {
-        // 统一线性图标：实心版（ic_*_fill）在真机上 colorFilter 不生效，会渲染成纯黑块，
-        // 与「外观设置 / 关于」的绿色线性图标并排时割裂。所有入口一律走线性版。
-        LineIcon({
-          name: this.icon,
-          color: '#059669',
-          iconSize: 19,
-          filled: false
-        })
-      }
-      .width(36).height(36).borderRadius(11)
-      .justifyContent(FlexAlign.Center)
-      .backgroundColor('#ECFDF5')
-      .accessibilityLevel('no')
-
-      Column({ space: 3 }) {
-        Text(this.title).fontSize(uiFont(15)).fontWeight(FontWeight.Medium).lineHeight(uiFont(21))
-          .fontColor('#232323')
-          .accessibilityRole(AccessibilityRoleType.TEXT)
-        // 副标题一律单行：折成两行会把右侧箭头顶到整块的垂直中点，
-        // 与标题不在同一视线上，看起来就是「箭头没对齐」。
-        // 文案本身也控制在 ~10 字内（见各调用点），maxLines 只是兜底。
-        Text(this.subtitle).fontSize(uiFont(12)).fontColor('#8C8C8C').lineHeight(uiFont(18))
-          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-          .accessibilityRole(AccessibilityRoleType.TEXT)
-      }.alignItems(HorizontalAlign.Start).layoutWeight(1)
-      .accessibilityRole(AccessibilityRoleType.TEXT)
-      .accessibilityLevel('no')
-
-      Text('›').fontSize(uiFont(20)).fontColor('#C9C9C9')
-        .accessibilityRole(AccessibilityRoleType.TEXT).accessibilityLevel('no')
-    }
-    .width('100%').padding({ left: 14, right: 14, top: 10, bottom: 10 })
-    .alignItems(VerticalAlign.Center)
-    .accessibilityGroup(true)
-    .accessibilityRole(AccessibilityRoleType.BUTTON)
-    .accessibilityLevel('yes')
-    .accessibilityText(this.title + (this.subtitle.length > 0 ? '，' + this.subtitle : ''))
-    .onClick((): void => { this.onTap(); })
-  }
-}
+import { BackButton, SettingRow } from './SettingsKit';
 
 /**
- * “我的”页：服务商 / WebDAV / 记忆管理 / 头像 / 音色 / 外观 / 命令速查。
+ * “我的”页：服务商 / 备份与恢复 / 记忆管理 / 头像 / 音色 / 外观 / 命令速查。
  * 子页面用整页覆盖方式实现（同一个组件上叠多个 bindSheet 会互相冲突，导致点不进去）。
  */
 @Component
 export struct SettingsView {
   @StorageLink('interfaceFont') interfaceFont: string = '';
+  /** 字号缩放系数：首页常驻，外观变更后由 reloadHeaderTop 一起同步 */
+  @State textScale: number = 1;
   @State panel: string = '';
   @State hint: string = '';
   @State memories: MemoryItem[] = [];
@@ -102,19 +55,27 @@ export struct SettingsView {
   /** 服务商面板当前是否停在详情页 / 是编辑还是新增（由子组件回调，用于标题栏文案） */
   @State providerDetailOpen: boolean = false;
   @State providerEditing: boolean = false;
-  /** 从「关于」进的开源许可，返回时应该退回「关于」而不是设置首页 */
+  /** 从「关于」进的开源许可 / 记忆说明，返回时应该退回「关于」而不是设置首页 */
   @State licenseFrom: string = '';
+  @State guideFrom: string = '';
 
   private memoryService: MemoryService = new MemoryService();
 
   reloadHeaderTop(): void {
+    // 外观变更广播（VERSION_KEY）也走这里：首页常驻不重建，必须主动同步缩放系数
+    this.textScale = AppearanceService.currentScale();
     AppearanceService.applyHeaderTop((top: number, c: AppearanceConfig): void => {
       this.headerTop = top;
       this.appearance = c;
     });
   }
 
+  private f(n: number): number {
+    return Math.round(n * this.textScale);
+  }
+
   aboutToAppear(): void {
+    this.textScale = AppearanceService.currentScale();
     this.refresh();
     this.reloadHeaderTop();
     this.loadVersion();
@@ -137,6 +98,14 @@ export struct SettingsView {
       if (this.panel === 'license') {
         // 许可页可能是从「关于」进来的，按来源退回
         this.panel = this.licenseFrom;
+        return true;
+      }
+      if (this.panel === 'memoryGuide') {
+        this.panel = this.guideFrom;
+        return true;
+      }
+      if (this.panel === 'backupLocal' || this.panel === 'backupDav') {
+        this.panel = 'backup';
         return true;
       }
       if (this.panel.length > 0) {
@@ -195,6 +164,15 @@ export struct SettingsView {
     }
     if (this.panel === 'license') {
       this.panel = this.licenseFrom;
+      return;
+    }
+    if (this.panel === 'memoryGuide') {
+      this.panel = this.guideFrom;
+      return;
+    }
+    // 备份与恢复是两个列表项各开一页，返回先回入口页
+    if (this.panel === 'backupLocal' || this.panel === 'backupDav') {
+      this.panel = 'backup';
       return;
     }
     // 服务商详情是面板内的二级页：标题栏的返回先关详情、退回列表，再点一次才退出面板
@@ -302,7 +280,9 @@ export struct SettingsView {
       }
       return '服务商管理';
     }
-    if (this.panel === 'webdav') { return 'WebDAV 同步'; }
+    if (this.panel === 'backup') { return '备份与恢复'; }
+    if (this.panel === 'backupLocal') { return '本机备份'; }
+    if (this.panel === 'backupDav') { return 'WebDAV 云端'; }
     if (this.panel === 'memory') { return '我的记忆'; }
     if (this.panel === 'memoryEdit') { return '编辑记忆'; }
     if (this.panel === 'add') { return '添加记忆'; }
@@ -312,6 +292,7 @@ export struct SettingsView {
     if (this.panel === 'commands') { return '对话命令速查'; }
     if (this.panel === 'conversation') { return '对话参数'; }
     if (this.panel === 'about') { return '关于'; }
+    if (this.panel === 'memoryGuide') { return '记忆功能说明'; }
     if (this.panel === 'license') { return '开源许可'; }
     return '设置';
   }
@@ -333,13 +314,13 @@ export struct SettingsView {
     Column({ space: 10 }) {
       if (this.panel === 'add') {
         Text('写一句话直接存为记忆；带时间的会自动换成具体日期')
-          .fontSize(uiFont(12)).fontColor('#8C8C8C').width('100%')
+          .fontSize(this.f(12)).fontColor('#8C8C8C').width('100%')
       } else {
         Row({ space: 8 }) {
-          Text('[' + this.editLabel + ']').fontSize(uiFont(12)).fontColor('#059669')
+          Text('[' + this.editLabel + ']').fontSize(this.f(12)).fontColor('#059669')
             .padding({ left: 8, right: 8, top: 3, bottom: 3 })
             .backgroundColor('#ECFDF5').borderRadius(8)
-          Text('完整内容，可直接修改后保存').fontSize(uiFont(12)).fontColor('#8C8C8C')
+          Text('完整内容，可直接修改后保存').fontSize(this.f(12)).fontColor('#8C8C8C')
         }
         .width('100%').alignItems(VerticalAlign.Center)
       }
@@ -366,16 +347,16 @@ export struct SettingsView {
       Row() {
         Text('已输入 ' + (this.panel === 'add' ? this.newContent.length : this.editContent.length) +
           ' / ' + MEMORY_CONTENT_MAX + ' 字')
-          .fontSize(uiFont(10))
+          .fontSize(this.f(10))
           .fontColor((this.panel === 'add' ? this.newContent.length : this.editContent.length) >= MEMORY_CONTENT_MAX
             ? '#C0584A' : '#B3B3B3')
         Blank()
-        Text('内容多可在框内上下滑动').fontSize(uiFont(10)).fontColor('#B3B3B3')
+        Text('内容多可在框内上下滑动').fontSize(this.f(10)).fontColor('#B3B3B3')
       }
       .width('100%')
 
       Text('保存时会把「明天 / 下周三」这类相对时间换成具体日期。')
-        .fontSize(uiFont(11)).fontColor('#B3B3B3').lineHeight(uiFont(17)).width('100%')
+        .fontSize(this.f(11)).fontColor('#B3B3B3').lineHeight(this.f(17)).width('100%')
 
       Row({ space: 10 }) {
         Button('保存')
@@ -389,7 +370,7 @@ export struct SettingsView {
           })
         if (this.panel === 'memoryEdit') {
           Row() {
-            Text('删除').fontSize(uiFont(13)).fontColor('#C0584A')
+            Text('删除').fontSize(this.f(13)).fontColor('#C0584A')
           }
           .height(40).constraintSize({ minWidth: 72 }).padding({ left: 12, right: 12 })
           .justifyContent(FlexAlign.Center)
@@ -409,7 +390,7 @@ export struct SettingsView {
   @Builder
   groupLabel(title: string) {
     Text(title)
-      .fontSize(uiFont(12)).fontWeight(FontWeight.Medium).fontColor('#8C8C8C')
+      .fontSize(this.f(12)).fontWeight(FontWeight.Medium).fontColor('#8C8C8C')
       .letterSpacing(0.4).width('100%')
       .padding({ left: 4, top: 6 })
   }
@@ -418,12 +399,13 @@ export struct SettingsView {
     Stack({ alignContent: Alignment.Top }) {
       // 主页面
       Column() {
-        Row() {
-          Text('设置')
-            .fontSize(uiFont(22)).fontWeight(FontWeight.Medium).letterSpacing(0.8).fontColor('#1A1A1A')
-            .fontFamily(this.interfaceFont.length > 0 ? this.interfaceFont : 'HarmonyOS Sans SC')
-        }
-        .width('100%').padding({ left: 20, right: 20, top: 10 + this.headerTop, bottom: 6 })
+        // 去掉「设置」二字，但**保留标题行的高度**，并从标题行高里扣掉 2vp 与便签页对齐（2026-12-04）：
+        // 便签页有标题行，设置页没有，若按整行高度留白，整页内容会比便签页低 62px，
+        // 左右滑动切换时肉眼就是「上面空一块、内容往下掉」。
+        // 取「标题行高 − 2」后：第一个分组标题落在便签页标题所在的那条带上，
+        // 第一张卡片顶边与便签页第一张卡片齐平（实测 337px vs 337px）。
+        // 用 f() 现算而不是写死像素，字号放大时两侧留白同步变宽，不会错位。
+        Row().width('100%').height(this.headerTop + this.f(TITLE_PAGE) * 1.5 - 2)
 
         Scroll() {
           // 按功能分组：对话与模型 / 记忆与数据 / 个性化 / 危险操作。
@@ -460,8 +442,8 @@ export struct SettingsView {
                 onTap: (): void => { this.onRowClick('memory'); }
               })
               SettingRow({
-                icon: 'cloud', title: 'WebDAV 同步', subtitle: '云端备份与恢复',
-                onTap: (): void => { this.onRowClick('webdav'); }
+                icon: 'cloud', title: '备份与恢复', subtitle: '本机备份 · WebDAV 云端',
+                onTap: (): void => { this.onRowClick('backup'); }
               })
             }
             .width('100%').padding({ top: 6, bottom: 6 })
@@ -506,11 +488,11 @@ export struct SettingsView {
             .shadow({ radius: 16, color: '#0A000000', offsetY: 4 })
 
             if (this.hint.length > 0) {
-              Text(this.hint).fontSize(uiFont(12)).fontColor('#10B981').padding({ left: 4 })
+              Text(this.hint).fontSize(this.f(12)).fontColor('#10B981').padding({ left: 4 })
             }
 
             Text('MemoAI · 数据默认仅存本机')
-              .fontSize(uiFont(11)).fontColor('#B3B3B3').width('100%').textAlign(TextAlign.Center).padding({ top: 6 })
+              .fontSize(this.f(11)).fontColor('#B3B3B3').width('100%').textAlign(TextAlign.Center).padding({ top: 6 })
           }
           .width('100%').padding({ left: 16, right: 16, top: 4, bottom: 104 })
         }.width('100%').layoutWeight(1).align(Alignment.Top)
@@ -520,14 +502,14 @@ export struct SettingsView {
       // 子页面整页覆盖：同一组件叠多个 bindSheet 会冲突，点不进去
       if (this.panel.length > 0) {
         Column() {
-          Row({ space: 8 }) {
-            Text('‹').fontSize(uiFont(26)).fontColor('#059669').width(24).height(34)
-              .textAlign(TextAlign.Center)
-              .onClick((): void => { this.goBackPanel(); })
-            Text(this.panelTitle()).fontSize(uiFont(18)).fontWeight(FontWeight.Medium)
+          // 返回按钮统一走 BackButton：图标盒 28×44、热区 48×48、右侧留 14vp 与标题分开
+          Row() {
+            BackButton({ iconSize: this.f(26), onTap: (): void => { this.goBackPanel(); } })
+            Text(this.panelTitle()).fontSize(this.f(TITLE_SUB)).fontWeight(FontWeight.Medium)
               .letterSpacing(0.6).fontColor('#232323')
           }
-          .width('100%').padding({ left: 16, right: 16, top: 10 + this.headerTop, bottom: 8 })
+          .width('100%').alignItems(VerticalAlign.Center)
+          .padding({ left: 16, right: 16, top: 10 + this.headerTop, bottom: 8 })
 
           if (this.panel === 'add' || this.panel === 'memoryEdit') {
             // 添加/编辑记忆：整页只剩一个输入区，框内自由滚动，不受外层 Scroll 抢手势
@@ -560,22 +542,32 @@ export struct SettingsView {
                     onOpenLicense: (): void => {
                       this.licenseFrom = 'about';
                       this.panel = 'license';
+                    },
+                    onOpenGuide: (): void => {
+                      this.guideFrom = 'about';
+                      this.panel = 'memoryGuide';
                     }
                   })
+                } else if (this.panel === 'memoryGuide') {
+                  MemoryGuideView()
                 } else if (this.panel === 'license') {
                   LicenseView()
-                } else if (this.panel === 'webdav') {
-                  // 白卡的内边距由 WebDavView 自己给（16），这里只负责卡片外观，避免双层 padding
-                  Column() { WebDavView() }
-                    .width('100%').backgroundColor('#FFFFFF').borderRadius(16)
-                    .shadow({ radius: 16, color: '#0A000000', offsetY: 4 })
+                } else if (this.panel === 'backup') {
+                  BackupView({
+                    onOpenLocal: (): void => { this.panel = 'backupLocal'; },
+                    onOpenDav: (): void => { this.panel = 'backupDav'; }
+                  })
+                } else if (this.panel === 'backupLocal') {
+                  LocalBackupView()
+                } else if (this.panel === 'backupDav') {
+                  WebDavBackupView()
                 } else if (this.panel === 'memory') {
                 Column({ space: 12 }) {
                   Row() {
-                    Text('AI 依据这些记忆了解你').fontSize(uiFont(12)).fontColor('#8C8C8C')
+                    Text('AI 依据这些记忆了解你').fontSize(this.f(12)).fontColor('#8C8C8C')
                     Blank()
                     Row() {
-                      Text('+ 添加').fontSize(uiFont(13)).fontColor('#059669')
+                      Text('+ 添加').fontSize(this.f(13)).fontColor('#059669')
                     }
                     .height(44).padding({ left: 12, right: 2 })
                     .justifyContent(FlexAlign.Center)
@@ -596,20 +588,20 @@ export struct SettingsView {
                     Column() {
                       Row() {
                         Text('[' + this.labelOf(m.type) + ']')
-                          .fontSize(uiFont(14)).fontWeight(FontWeight.Medium).fontColor('#3E7153')
+                          .fontSize(this.f(14)).fontWeight(FontWeight.Medium).fontColor('#3E7153')
                           .maxLines(1).flexShrink(0)
                         Text(m.accessCount > 0 ? '用到 ' + m.accessCount + ' 次' : '还没用到')
-                          .fontSize(uiFont(11)).fontColor('#B3B3B3')
+                          .fontSize(this.f(11)).fontColor('#B3B3B3')
                           .maxLines(1).margin({ left: 8 }).flexShrink(0)
                         Blank()
                         Text('编辑')
-                          .fontSize(uiFont(12)).fontColor('#888888')
+                          .fontSize(this.f(12)).fontColor('#888888')
                           .height(40).padding({ left: 10, right: 10 })
                           .textAlign(TextAlign.Center)
                           .stateStyles({ pressed: { .fontColor('#059669') } })
                           .onClick((): void => { this.openMemoryEdit(m); })
                         Text('删除')
-                          .fontSize(uiFont(12)).fontColor('#888888')
+                          .fontSize(this.f(12)).fontColor('#888888')
                           .height(40).padding({ left: 10, right: 10 })
                           .margin({ left: 6 })
                           .textAlign(TextAlign.Center)
@@ -636,7 +628,7 @@ export struct SettingsView {
 
                     if (this.memories.length === 0) {
                       Text('还没有记忆。可以在对话里说「记住…」，或点右上角添加。')
-                        .fontSize(uiFont(12)).fontColor('#B3B3B3').padding(24)
+                        .fontSize(this.f(12)).fontColor('#B3B3B3').padding(24)
                     }
                   }
                   .width('100%')

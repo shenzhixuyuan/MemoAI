@@ -7,8 +7,18 @@
  */
 export class Events {
   static readonly MEMORY_CHANGED: string = 'memoryVersion';
+  /**
+   * 整库被覆盖（恢复备份）时广播。
+   * 记忆表的写操作会逐个 notifyMemoryChanged，但恢复是「删库重建」，
+   * 对话页内存里的消息列表不会自动重载 —— 需要一个单独的信号让它整表重读。
+   */
+  static readonly DATA_RESTORED: string = 'dataRestored';
 
   static notifyMemoryChanged(): void {
     AppStorage.setOrCreate(Events.MEMORY_CHANGED, Date.now());
+  }
+
+  static notifyDataRestored(): void {
+    AppStorage.setOrCreate(Events.DATA_RESTORED, Date.now());
   }
 }

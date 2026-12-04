@@ -1,5 +1,5 @@
 import {
-  AppearanceConfig, AppearanceService, uiFont,
+  AppearanceConfig, AppearanceService,
   FONT_SIZE_MIN, FONT_SIZE_MAX, LINE_HEIGHT_MIN, LINE_HEIGHT_MAX, PARA_MIN, PARA_MAX
 } from '../service/AppearanceService';
 import { OptionRow, SettingsDivider, SettingsSectionTitle } from './SettingsKit';
@@ -33,16 +33,24 @@ struct FontValueRow {
   @Prop label: string = '';
   @Prop familyName: string = '';
   @Prop kind: string = 'body';
+  /** 字号缩放系数由父组件按当前正文字号算好传进来。
+   *  不能在子组件里直接调 uiFont()：子组件的 @Prop 没变化时不会重建，
+   *  内部的 uiFont() 也就不会重新执行 —— 这正是「调正文字号只有部分文字变大」的原因。 */
+  @Prop textScale: number = 1;
   onImport: (kind: string) => void = (): void => {};
   onReset: (kind: string) => void = (): void => {};
 
+  private f(n: number): number {
+    return Math.round(n * this.textScale);
+  }
+
   build() {
     Row({ space: 4 }) {
-      Text(this.label).fontSize(uiFont(14)).fontColor('#232323').flexShrink(0)
+      Text(this.label).fontSize(this.f(14)).fontColor('#232323').flexShrink(0)
       Blank()
       if (this.familyName.length > 0) {
         Row() {
-          Text('恢复').fontSize(uiFont(12)).fontColor('#8C8C8C')
+          Text('恢复').fontSize(this.f(12)).fontColor('#8C8C8C')
         }
         .height(44).constraintSize({ minWidth: 44 }).padding({ left: 6, right: 6 })
         .justifyContent(FlexAlign.Center)
@@ -50,12 +58,12 @@ struct FontValueRow {
       }
       Row() {
         Text(this.familyName.length > 0 ? '更换' : (this.kind === 'body' ? '系统' : '跟随系统'))
-          .fontSize(uiFont(12)).fontColor('#059669')
+          .fontSize(this.f(12)).fontColor('#059669')
       }
       .height(44).constraintSize({ minWidth: 56 }).padding({ left: 6, right: 6 })
       .justifyContent(FlexAlign.Center)
       .onClick((): void => { this.onImport(this.kind); })
-      Text('›').fontSize(uiFont(18)).fontColor('#C9C9C9').width(12).textAlign(TextAlign.Center)
+      Text('›').fontSize(this.f(18)).fontColor('#C9C9C9').width(12).textAlign(TextAlign.Center)
     }
     .width('100%').constraintSize({ minHeight: 48 })
     .padding({ left: 16, right: 16, top: 2, bottom: 2 })
@@ -70,11 +78,13 @@ struct StepperKey {
   // 属性名不能叫 enabled：与 CustomComponent 基类的 enabled() 冲突（10505001）
   @Prop sign: string = '-';
   @Prop active: boolean = true;
+  @Prop textScale: number = 1;
   onTap: () => void = (): void => {};
 
   build() {
     Row() {
-      Text(this.sign).fontSize(19).fontColor(this.active ? '#2E5F43' : '#CFCFCF')
+      Text(this.sign).fontSize(Math.round(19 * this.textScale))
+        .fontColor(this.active ? '#2E5F43' : '#CFCFCF')
     }
     .width(34).height(28).justifyContent(FlexAlign.Center)
     .borderRadius(8)
@@ -101,26 +111,31 @@ struct StepperRow {
   @Prop unit: string = '';
   @Prop canMinus: boolean = true;
   @Prop canPlus: boolean = true;
+  @Prop textScale: number = 1;
   onMinus: () => void = (): void => {};
   onPlus: () => void = (): void => {};
 
+  private f(n: number): number {
+    return Math.round(n * this.textScale);
+  }
+
   build() {
     Row({ space: 8 }) {
-      Text(this.label).fontSize(uiFont(14)).fontColor('#232323').layoutWeight(1).maxLines(1)
+      Text(this.label).fontSize(this.f(14)).fontColor('#232323').layoutWeight(1).maxLines(1)
 
       // 外框：与 SegmentedControl 同一套卡片式外壳
       Row({ space: 2 }) {
         StepperKey({
-          sign: '-', active: this.canMinus,
+          sign: '-', active: this.canMinus, textScale: this.textScale,
           onTap: (): void => { this.onMinus(); }
         })
 
         Row({ space: 1 }) {
           Text(this.value)
-            .fontSize(uiFont(15)).fontWeight(FontWeight.Medium).fontColor('#232323')
+            .fontSize(this.f(15)).fontWeight(FontWeight.Medium).fontColor('#232323')
             .textAlign(TextAlign.Center)
           if (this.unit.length > 0) {
-            Text(this.unit).fontSize(uiFont(10)).fontColor('#9A9A9A')
+            Text(this.unit).fontSize(this.f(10)).fontColor('#9A9A9A')
           }
         }
         .constraintSize({ minWidth: 56 })
@@ -129,7 +144,7 @@ struct StepperRow {
         .alignItems(VerticalAlign.Center)
 
         StepperKey({
-          sign: '+', active: this.canPlus,
+          sign: '+', active: this.canPlus, textScale: this.textScale,
           onTap: (): void => { this.onPlus(); }
         })
       }
@@ -153,13 +168,18 @@ struct SwitchRow {
   @Prop label: string = '';
   @Prop subtitle: string = '';
   @Prop on: boolean = false;
+  @Prop textScale: number = 1;
   onChange: (value: boolean) => void = (): void => {};
+
+  private f(n: number): number {
+    return Math.round(n * this.textScale);
+  }
 
   build() {
     Row({ space: 12 }) {
       Column({ space: 3 }) {
-        Text(this.label).fontSize(uiFont(14)).fontColor('#232323').lineHeight(uiFont(20))
-        Text(this.subtitle).fontSize(uiFont(11)).fontColor('#9A9A9A').lineHeight(uiFont(16))
+        Text(this.label).fontSize(this.f(14)).fontColor('#232323').lineHeight(this.f(20))
+        Text(this.subtitle).fontSize(this.f(11)).fontColor('#9A9A9A').lineHeight(this.f(16))
       }
       .layoutWeight(1).alignItems(HorizontalAlign.Start)
 
@@ -310,21 +330,16 @@ export struct AppearanceSettingsView {
     await this.persist();
   }
 
-  /** 分组标题：放在白卡内部，不飘在卡片外 */
-  @Builder
-  sectionTitle(title: string) {
-    Row({ space: 8 }) {
-      Column().width(3).height(15).backgroundColor('#10B981').borderRadius(2)
-      Text(title).fontSize(uiFont(13)).fontWeight(FontWeight.Medium).fontColor('#232323')
-    }
-    .width('100%').padding({ left: 16, right: 16, top: 12, bottom: 4 })
-    .alignItems(VerticalAlign.Center)
+  /**
+   * 当前字号对应的缩放系数：直接由 config 现算，不等 persist() 里模块级 uiScale 更新。
+   * 否则点一次 ± 会先按旧比例渲染一帧，视觉上是"点了没反应、再点才变"。
+   */
+  private scaleNow(): number {
+    return AppearanceService.scaleOf(this.config.bodyFontSize);
   }
 
-  /** 行间极细分割线（0.5vp 浅灰） */
-  @Builder
-  sep() {
-    Divider().color('#F0F0F0').strokeWidth(0.5).margin({ left: 16, right: 16 })
+  private f(n: number): number {
+    return Math.round(n * this.scaleNow());
   }
 
   build() {
@@ -332,42 +347,46 @@ export struct AppearanceSettingsView {
     // 这里不再嵌套 Scroll、不再自带背景色和左右 padding。
     Column() {
       Column() {
-        SettingsSectionTitle({ title: '界面', accent: true })
+        SettingsSectionTitle({ title: '界面', accent: true, textScale: this.scaleNow() })
             OptionRow({
-              label: '显示模式', labelSize: uiFont(14), options: ['system', 'light', 'dark'],
+              label: '显示模式', labelSize: this.f(14), textScale: this.scaleNow(), options: ['system', 'light', 'dark'],
               labels: ['跟随系统', '浅色', '深色'], selected: this.config.displayMode,
               onSelect: (v: string): void => { this.setDisplayMode(v); }
             })
             SettingsDivider()
             FontValueRow({
               label: '界面字体', familyName: this.config.interfaceFont, kind: 'interface',
+              textScale: this.scaleNow(),
               onImport: (kind: string): void => { this.importFont(kind as 'interface' | 'body'); },
               onReset: (kind: string): void => { this.resetFont(kind as 'interface' | 'body'); }
             })
             SettingsDivider()
             OptionRow({
-              label: '列表视图', labelSize: uiFont(14), options: ['card', 'compact'],
+              label: '列表视图', labelSize: this.f(14), textScale: this.scaleNow(), options: ['card', 'compact'],
               labels: ['卡片', '紧凑列表'], selected: this.config.listView,
               onSelect: (v: string): void => { this.setListView(v); }
             })
             SettingsDivider()
             SwitchRow({
               label: '沉浸式状态栏', subtitle: '隐藏系统状态栏，让页面内容延伸到屏幕顶部',
+              textScale: this.scaleNow(),
               on: this.config.immersiveStatus,
               onChange: (v: boolean): void => { this.setImmersive(v); }
             })
 
             Divider().color('#F0F2F1').strokeWidth(0.5).margin({ left: 16, right: 16, top: 10, bottom: 6 })
 
-            SettingsSectionTitle({ title: '对话排版', accent: true })
+            SettingsSectionTitle({ title: '对话排版', accent: true, textScale: this.scaleNow() })
             FontValueRow({
               label: '正文字体', familyName: this.config.bodyFont, kind: 'body',
+              textScale: this.scaleNow(),
               onImport: (kind: string): void => { this.importFont(kind as 'interface' | 'body'); },
               onReset: (kind: string): void => { this.resetFont(kind as 'interface' | 'body'); }
             })
             SettingsDivider()
             StepperRow({
               label: '正文字号', value: String(this.config.bodyFontSize), unit: 'fp',
+              textScale: this.scaleNow(),
               canMinus: this.config.bodyFontSize > FONT_SIZE_MIN,
               canPlus: this.config.bodyFontSize < FONT_SIZE_MAX,
               onMinus: (): void => { this.stepFontSize(-1); },
@@ -376,6 +395,7 @@ export struct AppearanceSettingsView {
             SettingsDivider()
             StepperRow({
               label: '行距', value: this.config.lineHeight.toFixed(1), unit: '倍',
+              textScale: this.scaleNow(),
               canMinus: this.config.lineHeight > LINE_HEIGHT_MIN + 0.001,
               canPlus: this.config.lineHeight < LINE_HEIGHT_MAX - 0.001,
               onMinus: (): void => { this.stepLineHeight(-0.1); },
@@ -384,6 +404,7 @@ export struct AppearanceSettingsView {
             SettingsDivider()
             StepperRow({
               label: '段间距', value: String(this.config.paragraphSpacing), unit: 'vp',
+              textScale: this.scaleNow(),
               canMinus: this.config.paragraphSpacing > PARA_MIN,
               canPlus: this.config.paragraphSpacing < PARA_MAX,
               onMinus: (): void => { this.stepParagraph(-2); },
@@ -400,7 +421,7 @@ export struct AppearanceSettingsView {
             '-' + LINE_HEIGHT_MAX.toFixed(1) + ' 倍，段间距 ' + PARA_MIN + '-' + PARA_MAX + 'vp。' +
             '气泡已固定为贴边满宽（头像在气泡内左侧，不占额外宽度），所以不再提供宽度档位。' +
             '字号 / 字体 / 行距同时作用于聊天气泡、便签正文和我的记忆，「我的」页界面文字跟随字号缩放。导入的字体仅保存在本机。')
-            .fontSize(uiFont(12)).fontColor('#8C8C8C').lineHeight(uiFont(18))
+            .fontSize(this.f(12)).fontColor('#8C8C8C').lineHeight(this.f(18))
             .width('100%').padding({ top: 12 })
       }
       .width('100%')

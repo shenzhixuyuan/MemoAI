@@ -58,6 +58,8 @@ export struct AboutView {
   @Prop versionName: string = '';
   /** 开源许可在设置页是「子页的子页」，回退目标由父组件决定 */
   onOpenLicense: () => void = (): void => {};
+  /** 记忆功能说明也是子页的子页，同样由父组件负责返回 */
+  onOpenGuide: () => void = (): void => {};
 
   private toast(message: string): void {
     this.getUIContext().getPromptAction().showToast({ message: message, duration: 2000 });
@@ -115,6 +117,14 @@ export struct AboutView {
       .shadow({ radius: 16, color: '#0A000000', offsetY: 4 })
 
       Column({ space: 0 }) {
+        AboutRow({
+          icon: 'list', title: '记忆是怎么工作的', subtitle: '来源、总结与注入顺序',
+          onTap: (): void => { this.onOpenGuide(); }
+        })
+        Column() {
+          Divider().color('#EBEFEC').strokeWidth(0.5)
+        }
+        .width('100%').padding({ left: 14, right: 14 })
         AboutRow({
           icon: 'note', title: '开源许可', subtitle: '第三方代码与 MIT 许可证全文',
           onTap: (): void => { this.onOpenLicense(); }

@@ -56,6 +56,33 @@ export class FolderDao {
   }
 
   /**
+   * 备份恢复专用：整表重建（默认文件夹排最前，其余按快照顺序）。
+   * 不清表直接 add 的话，恢复一份更早的备份时，后来新建的文件夹会残留下来。
+   * 调用方负责包事务（见 MemoryDb.transaction）。
+   */
+  async restoreAll(names: string[]): Promise<void> {
+    await this.db.ready();
+    const store: relationalStore.RdbStore = this.db.getStore();
+    const pred = new relationalStore.RdbPredicates('folders');
+    pred.greaterThan('id', 0);
+    await store.delete(pred);
+
+    const ordered: string[] = [DEFAULT_FOLDER];
+    for (const raw of names) {
+      const n: string = raw.trim();
+      if (n.length > 0 && ordered.indexOf(n) < 0) {
+        ordered.push(n);
+      }
+    }
+    let t: number = Date.now();
+    for (const n of ordered) {
+      const bucket: relationalStore.ValuesBucket = { 'name': n, 'createdAt': t };
+      t++;
+      await store.insert('folders', bucket);
+    }
+  }
+
+  /**
    * 重命名文件夹：事务里同时更新 folders 表和 notes 表。
    * 默认文件夹不允许改名；目标名已存在则失败。
    */

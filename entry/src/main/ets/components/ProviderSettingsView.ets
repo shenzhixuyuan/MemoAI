@@ -1,4 +1,5 @@
 import { Provider } from '../model/MemoryModel';
+import { uiFont } from '../service/AppearanceService';
 import { ProviderDao } from '../data/ProviderDao';
 import { backNav } from '../service/BackNavService';
 
@@ -114,7 +115,7 @@ export struct ProviderSettingsView {
 
   @Builder
   chip(text: string) {
-    Text(text).fontSize(11).fontColor('#059669')
+    Text(text).fontSize(uiFont(11)).fontColor('#059669')
       .padding({ left: 10, right: 10, top: 4, bottom: 4 })
       .backgroundColor('#ECFDF5').borderRadius(12)
   }
@@ -123,15 +124,15 @@ export struct ProviderSettingsView {
   providerCard(p: Provider) {
     Row({ space: 12 }) {
       Text(p.name.length > 0 ? p.name.substring(0, 1).toUpperCase() : '?')
-        .fontSize(18).fontWeight(FontWeight.Bold).fontColor('#059669')
+        .fontSize(uiFont(18)).fontWeight(FontWeight.Bold).fontColor('#059669')
         .width(42).height(42).textAlign(TextAlign.Center)
         .backgroundColor('#ECFDF5').borderRadius(21)
         .onClick((): void => { this.openEdit(p); })
 
       Column({ space: 6 }) {
-        Text(p.name).fontSize(15).fontWeight(FontWeight.Medium).fontColor('#232323')
+        Text(p.name).fontSize(uiFont(15)).fontWeight(FontWeight.Medium).fontColor('#232323')
         this.chip('OpenAI Chat 协议')
-        Text(p.selectedModel).fontSize(11).fontColor('#8C8C8C')
+        Text(p.selectedModel).fontSize(uiFont(11)).fontColor('#8C8C8C')
       }
       .alignItems(HorizontalAlign.Start).layoutWeight(1)
       .onClick((): void => { this.openEdit(p); })
@@ -140,7 +141,7 @@ export struct ProviderSettingsView {
         Toggle({ type: ToggleType.Switch, isOn: p.isEnabled })
           .selectedColor('#10B981')
           .onChange((v: boolean): void => { this.toggle(p, v); })
-        Text('删除').fontSize(11).fontColor('#C0584A')
+        Text('删除').fontSize(uiFont(11)).fontColor('#C0584A')
           .onClick((): void => { this.remove(p); })
       }
       .justifyContent(FlexAlign.Center)
@@ -158,7 +159,7 @@ export struct ProviderSettingsView {
       }, (p: Provider, index: number) => String(p.id ?? index) + '_' + p.isEnabled + '_' + p.name + '_' + p.selectedModel + '_' + p.baseUrl)
 
       Row() {
-        Text('+ 添加自定义服务商').fontSize(14).fontColor('#10B981').fontWeight(FontWeight.Medium)
+        Text('+ 添加自定义服务商').fontSize(uiFont(14)).fontColor('#10B981').fontWeight(FontWeight.Medium)
       }
       .width('100%').height(48).justifyContent(FlexAlign.Center)
       .backgroundColor('#FFFFFF').borderRadius(16)
@@ -166,7 +167,7 @@ export struct ProviderSettingsView {
       .onClick((): void => { this.openAdd(); })
 
       Text('同一时间只有一个服务商生效；密钥仅保存在本机。')
-        .fontSize(11).fontColor('#B3B3B3').width('100%').textAlign(TextAlign.Center)
+        .fontSize(uiFont(11)).fontColor('#B3B3B3').width('100%').textAlign(TextAlign.Center)
     }
     .width('100%')
   }
@@ -179,44 +180,44 @@ export struct ProviderSettingsView {
       Text(this.editingId > 0
         ? '改完点保存即刻生效。密钥只存在本机，不会上传到别处。'
         : '填好名称、接口地址和 Key 就能开始对话。密钥只存在本机，不会上传到别处。')
-        .fontSize(12).fontColor('#8C8C8C').lineHeight(18).width('100%')
+        .fontSize(uiFont(12)).fontColor('#8C8C8C').lineHeight(uiFont(18)).width('100%')
 
       Column({ space: 14 }) {
         Column({ space: 6 }) {
-          Text('服务商名称').fontSize(12).fontColor('#8C8C8C').width('100%')
+          Text('服务商名称').fontSize(uiFont(12)).fontColor('#8C8C8C').width('100%')
           TextInput({ text: this.name, placeholder: '如 DeepSeek' })
-            .height(40).fontSize(13).backgroundColor('#FFFFFF').borderRadius(10)
+            .height(40).fontSize(uiFont(13)).backgroundColor('#FFFFFF').borderRadius(10)
             .border({ width: 1, color: '#E5E5E5' }).padding({ left: 12, right: 12 })
             .onChange((v: string): void => { this.name = v; })
         }.width('100%')
 
         Column({ space: 6 }) {
-          Text('基础地址 baseUrl').fontSize(12).fontColor('#8C8C8C').width('100%')
+          Text('基础地址 baseUrl').fontSize(uiFont(12)).fontColor('#8C8C8C').width('100%')
           TextInput({ text: this.baseUrl, placeholder: 'https://api.deepseek.com' })
-            .height(40).fontSize(13).backgroundColor('#FFFFFF').borderRadius(10)
+            .height(40).fontSize(uiFont(13)).backgroundColor('#FFFFFF').borderRadius(10)
             .border({ width: 1, color: '#E5E5E5' }).padding({ left: 12, right: 12 })
             .onChange((v: string): void => { this.baseUrl = v; })
         }.width('100%')
 
         Column({ space: 6 }) {
-          Text('API Key').fontSize(12).fontColor('#8C8C8C').width('100%')
+          Text('API Key').fontSize(uiFont(12)).fontColor('#8C8C8C').width('100%')
           TextInput({ text: this.apiKey, placeholder: 'sk-...' })
             .type(InputType.Password)
-            .height(40).fontSize(13).backgroundColor('#FFFFFF').borderRadius(10)
+            .height(40).fontSize(uiFont(13)).backgroundColor('#FFFFFF').borderRadius(10)
             .border({ width: 1, color: '#E5E5E5' }).padding({ left: 12, right: 12 })
             .onChange((v: string): void => { this.apiKey = v; })
         }.width('100%')
 
         Column({ space: 6 }) {
-          Text('模型名').fontSize(12).fontColor('#8C8C8C').width('100%')
+          Text('模型名').fontSize(uiFont(12)).fontColor('#8C8C8C').width('100%')
           TextInput({ text: this.selectedModel, placeholder: 'deepseek-chat' })
-            .height(40).fontSize(13).backgroundColor('#FFFFFF').borderRadius(10)
+            .height(40).fontSize(uiFont(13)).backgroundColor('#FFFFFF').borderRadius(10)
             .border({ width: 1, color: '#E5E5E5' }).padding({ left: 12, right: 12 })
             .onChange((v: string): void => { this.selectedModel = v; })
         }.width('100%')
 
         if (this.hint.length > 0) {
-          Text(this.hint).fontSize(12).fontColor('#C0584A').width('100%')
+          Text(this.hint).fontSize(uiFont(12)).fontColor('#C0584A').width('100%')
         }
 
         Button('保存').width('100%').height(38).backgroundColor('#10B981')

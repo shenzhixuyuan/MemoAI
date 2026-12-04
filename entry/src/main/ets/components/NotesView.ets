@@ -1,10 +1,11 @@
 import { NoteItem, MemoryItem } from '../model/MemoryModel';
 import { MemoryService } from '../service/MemoryService';
 import { backNav } from '../service/BackNavService';
-import { AppearanceConfig, AppearanceService } from '../service/AppearanceService';
+import { AppearanceConfig, AppearanceService, TITLE_PAGE, TITLE_SUB } from '../service/AppearanceService';
 import { Events } from '../common/Events';
 import { AppDialog } from './AppDialog';
 import { LineIcon } from './LineIcon';
+import { BackButton } from './SettingsKit';
 
 /** 便签分类：all 全部 / starred 加星 / trash 回收站 / folder:xxx 自定义文件夹 */
 const CAT_ALL: string = 'all';
@@ -564,8 +565,13 @@ export struct NotesView {
         Row({ space: 6 }) {
           // 分类下拉：去掉白底，只留标题文字 + 小箭头，降低顶部噪音
           Row({ space: 6 }) {
-            Text(this.categoryTitle()).fontSize(20).fontWeight(FontWeight.Medium)
+            Text(this.categoryTitle())
+              .fontSize(AppearanceService.titleSize(this.appearance, TITLE_PAGE))
+              .fontWeight(FontWeight.Medium)
               .letterSpacing(0.6).fontColor('#232323')
+              // 文件夹名是用户自定内容：限宽 + 单行省略，字号放大后也不会把右侧按钮挤出屏幕
+              .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+              .constraintSize({ maxWidth: '56%' })
             Text(this.showFolderMenu ? '▴' : '▾').fontSize(12).fontColor('#8C8C8C')
           }
           .height(44).padding({ right: 8 })
@@ -596,7 +602,7 @@ export struct NotesView {
             })
           }
         }
-        .width('100%').padding({ left: 16, right: 16, top: 8 + this.headerTop, bottom: 4 })
+        .width('100%').padding({ left: 16, right: 16, top: 8 + this.headerTop, bottom: 8 })
         .alignItems(VerticalAlign.Center)
 
         if (this.showSearch) {
@@ -628,7 +634,7 @@ export struct NotesView {
             .justifyContent(FlexAlign.Center)
             .onClick((): void => { this.cancelSearch(); })
           }
-          .width('100%').padding({ left: 18, right: 18, bottom: 6 })
+          .width('100%').padding({ left: 16, right: 16, bottom: 6 })
         }
 
         if (this.category === CAT_TRASH && this.notes.length > 0) {
@@ -636,12 +642,12 @@ export struct NotesView {
             Blank()
             Text('清空回收站').fontSize(12).fontColor('#D9483B')
               .onClick((): void => { this.emptyTrash(); })
-          }.width('100%').padding({ left: 18, right: 18, bottom: 6 })
+          }.width('100%').padding({ left: 16, right: 16, bottom: 6 })
         }
 
         if (this.hint.length > 0) {
           Text(this.hint).fontSize(12).fontColor('#8C8C8C')
-            .width('100%').padding({ left: 18, right: 18, bottom: 4 })
+            .width('100%').padding({ left: 16, right: 16, bottom: 4 })
         }
 
         Scroll() {
@@ -654,7 +660,7 @@ export struct NotesView {
               this.noteCard(note, index)
             }, (note: NoteItem, index: number) => String(note.id ?? index) + '_' + note.isStarred + '_' + note.isPinned + '_' + note.isSyncedToMemory + '_' + note.updatedAt + '_' + note.deletedAt)
           }
-          .width('100%').padding({ left: 18, right: 18, bottom: 112, top: 6 })
+          .width('100%').padding({ left: 16, right: 16, bottom: 112, top: 6 })
         }.width('100%').layoutWeight(1).align(Alignment.Top)
       }
       .width('100%').height('100%').backgroundColor('#F5F7F6')
@@ -674,7 +680,7 @@ export struct NotesView {
           this.folderMenuCard()
         }
         .width('100%')
-        .padding({ left: 18, right: 18, top: this.headerTop + 62 })
+        .padding({ left: 16, right: 16, top: this.headerTop + 62 })
         .alignItems(VerticalAlign.Top)
       }
 
@@ -788,11 +794,9 @@ export struct NotesView {
   editorPage() {
     Column() {
       Row() {
-        Text('‹').fontSize(26).fontColor('#059669').width(24).height(34)
-          .textAlign(TextAlign.Center)
-          .onClick((): void => { this.subPage = ''; })
+        BackButton({ iconSize: AppearanceService.titleSize(this.appearance, 26), onTap: (): void => { this.subPage = ''; } })
         Text(this.editingId > 0 ? '编辑便签' : '新便签')
-          .fontSize(18).fontWeight(FontWeight.Medium).fontColor('#232323')
+          .fontSize(AppearanceService.titleSize(this.appearance, TITLE_SUB)).fontWeight(FontWeight.Medium).fontColor('#232323')
         Blank()
         Text('保存').fontSize(13).fontColor('#FFFFFF')
           .padding({ left: 12, right: 12, top: 6, bottom: 6 })
@@ -800,6 +804,7 @@ export struct NotesView {
           .onClick((): void => { this.saveNote(); })
       }
       .width('100%').padding({ left: 16, right: 16, top: 10 + this.headerTop, bottom: 8 })
+      .alignItems(VerticalAlign.Center)
 
       // 不用外层 Scroll：正文输入框自己吃掉剩余高度，长文本在框内上下滑动，
       // 否则外层 Scroll 会抢走拖动手势，内容一多就没法滚动查看和定位光标。
@@ -848,6 +853,9 @@ export struct NotesView {
           Column({ space: 8 }) {
             Text(this.timeInfo()).fontSize(11).fontColor('#8C8C8C').width('100%')
 
+            // 两个按钮分列左右：左边是主动作「喂给AI / 已记住」，右边是破坏性「删除便签」。
+            // 之前都挤在左侧、只隔 10vp，误触概率高；现在用 SpaceBetween 拉开到整行两端，
+            // 删除离拇指默认落点最远，视觉上也明确分成"主操作 / 危险操作"两组。
             Row({ space: 10 }) {
               if (this.editingSynced) {
                 Row() {
@@ -875,6 +883,7 @@ export struct NotesView {
               .onClick((): void => { this.trashCurrentNote(); })
             }
             .width('100%')
+            .justifyContent(FlexAlign.SpaceBetween)
           }
           .width('100%').padding(12)
           .backgroundColor('#FFFFFF').borderRadius(16)
@@ -897,20 +906,19 @@ export struct NotesView {
   folderPickerPage() {
     Column() {
       Row() {
-        Text('‹').fontSize(26).fontColor('#059669').width(24).height(34)
-          .textAlign(TextAlign.Center)
-          .onClick((): void => {
-            if (this.renamingFolder.length > 0) {
-              this.renamingFolder = '';
-              this.renameText = '';
-            } else {
-              this.subPage = 'editor';
-            }
-          })
-        Text('选择文件夹').fontSize(18).fontWeight(FontWeight.Medium)
+        BackButton({ iconSize: AppearanceService.titleSize(this.appearance, 26), onTap: (): void => {
+          if (this.renamingFolder.length > 0) {
+            this.renamingFolder = '';
+            this.renameText = '';
+          } else {
+            this.subPage = 'editor';
+          }
+        } })
+        Text('选择文件夹').fontSize(AppearanceService.titleSize(this.appearance, TITLE_SUB)).fontWeight(FontWeight.Medium)
           .letterSpacing(0.6).fontColor('#232323')
       }
       .width('100%').padding({ left: 16, right: 16, top: 10 + this.headerTop, bottom: 12 })
+      .alignItems(VerticalAlign.Center)
 
       Scroll() {
         Column({ space: 10 }) {
@@ -1009,13 +1017,12 @@ export struct NotesView {
   linkedPage() {
     Column() {
       Row() {
-        Text('‹').fontSize(26).fontColor('#059669').width(24).height(34)
-          .textAlign(TextAlign.Center)
-          .onClick((): void => { this.subPage = ''; })
-        Text('关联记忆').fontSize(18).fontWeight(FontWeight.Medium)
+        BackButton({ iconSize: AppearanceService.titleSize(this.appearance, 26), onTap: (): void => { this.subPage = ''; } })
+        Text('关联记忆').fontSize(AppearanceService.titleSize(this.appearance, TITLE_SUB)).fontWeight(FontWeight.Medium)
           .letterSpacing(0.6).fontColor('#232323')
       }
       .width('100%').padding({ left: 16, right: 16, top: 10 + this.headerTop, bottom: 8 })
+      .alignItems(VerticalAlign.Center)
 
       Scroll() {
         Column({ space: 10 }) {

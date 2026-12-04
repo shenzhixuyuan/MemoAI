@@ -2,8 +2,8 @@
   "app": {
     "bundleName": "com.workbuddy.memorymate",
     "vendor": "workbuddy",
-    "versionCode": 1010000,
-    "versionName": "1.01",
+    "versionCode": 1070000,
+    "versionName": "1.02",
     "icon": "$media:app_icon",
     "label": "$string:app_name",
     "description": "$string:app_description",

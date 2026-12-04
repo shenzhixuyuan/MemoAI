@@ -5,6 +5,19 @@ import { Logger } from '../common/Logger';
 const TAG: string = 'MemoryDb';
 const DB_NAME: string = 'memory_mate.db';
 
+/**
+ * 「本地命令消息」在 chat_messages.usedMemoryIds 里的标记。
+ *
+ * 为什么要标：命令消息（记住…／查看记忆／换个新上下文）和它那一行本地回执，
+ * 内容要么已经落成记忆、要么是本地拼出来的提示语。如果照常拼进 prompt，
+ * 同一句话会在「用户画像」「原话摘要」「最近对话」「相关旧事」里出现三四次，
+ * 既白烧 token，也会把已经删掉的记忆又"说"回给模型。带上这个标记就不再进上下文。
+ *
+ * 定义放在这里（而不是 MemoryService）是因为 ChatDao 也要在 SQL 层过滤它：
+ * 检索旧对话时若漏掉这个条件，命令原文仍会从「相关旧事」段漏回 prompt。
+ */
+export const CHAT_LOCAL_MARK: string = '#local';
+
 /** 建表 SQL —— 三张表：记忆 / 便签 / 对话 */
 const CREATE_MEMORIES: string = `
 CREATE TABLE IF NOT EXISTS memories (
@@ -154,5 +167,30 @@ export class MemoryDb {
   ready(): Promise<void> {
     const pending: Promise<void> | undefined = this.initPromise;
     return pending !== undefined ? pending : Promise.resolve();
+  }
+
+  /** 执行一条不返回结果集的 SQL（恢复备份时清表用，避免逐表走 DAO 反复广播刷新事件） */
+  async exec(sql: string): Promise<void> {
+    await this.ready();
+    await this.getStore().executeSql(sql);
+  }
+
+  /**
+   * 事务包装：任何一步抛错都整体回滚。
+   *
+   * 恢复备份是「先清空再逐条写回」，之前没有事务，中途失败会留下一个半空的库 ——
+   * 原数据已经被删掉，快照文件还在但用户已经以为数据丢了。有事务至少能退回恢复前的状态。
+   */
+  async transaction(work: () => Promise<void>): Promise<void> {
+    await this.ready();
+    const store: relationalStore.RdbStore = this.getStore();
+    store.beginTransaction();
+    try {
+      await work();
+      store.commit();
+    } catch (e) {
+      store.rollBack();
+      throw e as Error;
+    }
   }
 }

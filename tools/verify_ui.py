@@ -27,10 +27,33 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 DEV = r"D:/Dev _Environment/DevEco_Studio/DevEco Studio"
 JAVA = DEV + "/jbr/bin/java.exe"
 HDC = DEV + "/sdk/default/openharmony/toolchains/hdc.exe"
-SIGN_JAR = r"D:/Software/HOKit/resources/assets/tools/sign/libs/hap-sign-tool.jar"
-CERT_DIR = r"C:/Users/Kuibaba/AppData/Local/ho-kit/sign"
-P12 = r"D:/Software/HOKit/resources/assets/tools/sign/store/ho-kit.p12"
+HOKIT = os.environ.get('MEMOAI_HOKIT_HOME', r"D:/Software/HOKit").replace('\\', '/')
+SIGN_JAR = HOKIT + '/resources/assets/tools/sign/libs/hap-sign-tool.jar'
+CERT_DIR = os.environ.get(
+    'MEMOAI_CERT_DIR',
+    os.path.join(os.environ.get('LOCALAPPDATA', ''), 'ho-kit', 'sign')
+).replace('\\', '/')
+P12 = HOKIT + '/resources/assets/tools/sign/store/ho-kit.p12'
+KEY_ALIAS = os.environ.get('MEMOAI_KEY_ALIAS', 'hokit')
 BUNDLE = 'com.workbuddy.memorymate'
+
+
+def load_sign_pwd():
+    """密钥库密码只从环境变量或 tools/.sign.env 读取，不写进源码（仓库公开）。"""
+    pwd = os.environ.get('MEMOAI_SIGN_PWD', '').strip()
+    if pwd:
+        return pwd
+    env_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.sign.env')
+    if os.path.exists(env_file):
+        with open(env_file, encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith('#') or '=' not in line:
+                    continue
+                key, value = line.split('=', 1)
+                if key.strip() in ('MEMOAI_SIGN_PWD', 'SIGN_PWD'):
+                    return value.strip()
+    return ''
 
 UNSIGNED = os.path.join(ROOT, 'entry/build/default/outputs/default/entry-default-unsigned.hap')
 SIGNED = os.path.join(ROOT, 'entry/build/default/outputs/default/entry-default-signed.hap')
@@ -102,12 +125,18 @@ def main():
         print('cer=%s p7b=%s p12=%s jar=%s' % (cer, p7b, P12, SIGN_JAR))
         return 2
 
+    sign_pwd = load_sign_pwd()
+    if not sign_pwd:
+        print('缺少签名密钥库密码：设置环境变量 MEMOAI_SIGN_PWD，')
+        print('或写入 tools/.sign.env（形如 MEMOAI_SIGN_PWD=xxxx，该文件已被 gitignore）。')
+        return 2
+
     print('=== 1/3 自动签名（复用 HoKit 调试材料）===')
     rc, out = run([
         JAVA, '-jar', SIGN_JAR, 'sign-app',
-        '-keyAlias', 'hokit',
-        '-keyPwd', 'hokit9527',
-        '-keystorePwd', 'hokit9527',
+        '-keyAlias', KEY_ALIAS,
+        '-keyPwd', sign_pwd,
+        '-keystorePwd', sign_pwd,
         '-signCode', '1',
         '-signAlg', 'SHA256withECDSA',
         '-mode', 'localSign',

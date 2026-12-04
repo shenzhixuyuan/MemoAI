@@ -1,5 +1,5 @@
 import { relationalStore } from '@kit.ArkData';
-import { MemoryDb } from './MemoryDb';
+import { MemoryDb, CHAT_LOCAL_MARK } from './MemoryDb';
 import { ChatMessage } from '../model/MemoryModel';
 
 const COLS: string[] = ['id', 'role', 'content', 'usedMemoryIds', 'createdAt'];
@@ -17,6 +17,21 @@ export class ChatDao {
       'createdAt': msg.createdAt > 0 ? msg.createdAt : Date.now()
     };
     return await this.db.getStore().insert('chat_messages', bucket);
+  }
+
+  /** 备份恢复专用：连 id 与时间一起写回，保证会话顺序和「来源#id」引用不变 */
+  async restore(msg: ChatMessage): Promise<void> {
+    await this.db.ready();
+    const bucket: relationalStore.ValuesBucket = {
+      'role': msg.role,
+      'content': msg.content,
+      'usedMemoryIds': msg.usedMemoryIds,
+      'createdAt': msg.createdAt > 0 ? msg.createdAt : Date.now()
+    };
+    if (msg.id !== undefined && msg.id > 0) {
+      bucket['id'] = msg.id;
+    }
+    await this.db.getStore().insert('chat_messages', bucket);
   }
 
   /** 取最近 N 条（返回顺序为时间正序，便于直接渲染） */
@@ -64,6 +79,10 @@ export class ChatDao {
       return [];
     }
     const predicates = new relationalStore.RdbPredicates('chat_messages');
+    // 关键词这一组必须用括号包住：SQL 里 AND 的优先级高于 OR，
+    // 不包成 (a OR b OR c) AND … 的话，后面的时间边界和「排除本地命令」都只会约束最后一个 like 条件，
+    // 前几个关键词命中的消息可以绕过边界 —— 「换个新上下文」之后就等于没换。
+    predicates.beginWrap();
     for (let i: number = 0; i < terms.length && i < 24; i++) {
       const kw: string = '%' + terms[i] + '%';
       if (i === 0) {
@@ -72,9 +91,13 @@ export class ChatDao {
         predicates.or().like('content', kw);
       }
     }
+    predicates.endWrap();
     if (since > 0) {
       predicates.and().greaterThanOrEqualTo('createdAt', since);
     }
+    // 命令原文（记住…／查看记忆／换上下文）和它们的本地回执不进检索：
+    // 内容已经落成记忆，再从「相关旧事」段漏回 prompt 就是同一句话注入两遍
+    predicates.and().notEqualTo('usedMemoryIds', CHAT_LOCAL_MARK);
     predicates.orderByDesc('createdAt').limitAs(limit);
     return await this.queryList(predicates);
   }
@@ -95,11 +118,15 @@ export class ChatDao {
     await this.db.getStore().delete(predicates);
   }
 
+  /**
+   * 清空全部对话。
+   *
+   * 用直接 SQL 而不是 delete(predicates)：这里是"一张表全清"，SQL 语句没有任何条件可写错，
+   * 也不会因为谓词条件在版本间行为差异而漏删。恢复备份时的整表 DELETE 走的也是同一句。
+   */
   async clear(): Promise<void> {
     await this.db.ready();
-    const predicates = new relationalStore.RdbPredicates('chat_messages');
-    predicates.greaterThan('id', 0);
-    await this.db.getStore().delete(predicates);
+    await this.db.exec('DELETE FROM chat_messages');
   }
 
   private async queryList(predicates: relationalStore.RdbPredicates): Promise<ChatMessage[]> {

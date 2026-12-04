@@ -28,6 +28,18 @@ export const WIDTH_MAX: number = 85;
 export const FONT_BASE: number = 17;
 
 /**
+ * 一级页面大标题基准字号。
+ * 对话（顶部昵称）/ 便签（分类名）/ 我的（「设置」）三个主页面共用一个值 ——
+ * 之前分别是 18 / 20 / 22，同一层级的标题三个尺寸，切 Tab 时肉眼能看出跳动。
+ *
+ * 2026-12-04 回调：22 在真机上（正文字号 21fp 时实渲染约 27fp）横向撑满、字面过重，
+ * 观感很「廉价」；回到 18，同一设置下实渲染约 22fp，和子页标题只差一档。
+ */
+export const TITLE_PAGE: number = 18;
+/** 设置子页标题基准字号（返回箭头右边那行字），比一级标题小一档 */
+export const TITLE_SUB: number = 16;
+
+/**
  * 外观配置：界面 + 对话排版。
  *
  * 2026-11-29 修订：行距 / 段间距 / 正文宽度由「紧凑·舒适·宽松」三档改为具体数值，
@@ -88,9 +100,24 @@ export class AppearanceService {
     return AppearanceService.store;
   }
 
+  /** 当前生效的缩放系数（供常驻组件在收到外观变更广播时主动同步） */
+  static currentScale(): number {
+    return uiScale;
+  }
+
   /** 当前设置字号对应的缩放系数（1.0 = 基准 17fp） */
   static scaleOf(fontSize: number): number {
     return clamp(fontSize / FONT_BASE, 0.86, 1.3);
+  }
+
+  /**
+   * 界面标题字号 = 基准 × 当前缩放。
+   * 各页面标题统一从这里取，避免「有的标题跟着字号变、有的不变」。
+   * 传 config 而不是直接读模块级 uiScale：config 是 @State，变了才会触发组件重绘，
+   * 读模块变量在子组件的 @Prop 没变时不会重跑。
+   */
+  static titleSize(c: AppearanceConfig, base: number): number {
+    return Math.round(base * AppearanceService.scaleOf(AppearanceService.bodySize(c)));
   }
 
   /** 保持 uiScale 与最新配置同步 */

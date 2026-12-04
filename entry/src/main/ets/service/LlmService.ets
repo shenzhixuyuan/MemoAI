@@ -341,12 +341,15 @@ export class LlmService {
    *  - 失败不再"静默返回空数组"（旧行为会让调用方以为"没内容可记"），统一抛出真实原因；
    *  - 未配置 Key 时返回空数组（这不是错误，调用方会回退按段落直存）。
    */
-  async extractFacts(text: string): Promise<ExtractedFact[]> {
+  async extractFacts(text: string, maxChunks: number = 3): Promise<ExtractedFact[]> {
     const config: ActiveLlmConfig = await this.resolveActiveConfig();
     if (config.apiKey.trim().length === 0) {
       return [];
     }
-    const chunks: string[] = this.chunkText(text, 1800);
+    // 逐块抽取，每块一次请求。默认只切 3 块：对话后的自动抽取对每条消息都跑一遍，
+    // 20 块意味着用户粘一篇长文就发 20 个请求 —— 那是账单，不是记忆。
+    // 便签「喂给 AI」是用户显式操作，那边传更大的值（见 syncNoteToMemory）。
+    const chunks: string[] = this.chunkText(text, 1800, maxChunks);
     const all: ExtractedFact[] = [];
     let lastError: string = '';
     for (let i: number = 0; i < chunks.length; i++) {
@@ -371,15 +374,15 @@ export class LlmService {
     return all;
   }
 
-  /** 按段落把长文切成不超过 maxLen 字的块（尽量在换行处切） */
-  private chunkText(text: string, maxLen: number): string[] {
+  /** 按段落把长文切成不超过 maxLen 字的块（尽量在换行处切），最多 maxChunks 块 */
+  private chunkText(text: string, maxLen: number, maxChunks: number): string[] {
     const raw: string = String(text).replace(/\r\n/g, '\n').trim();
     const out: string[] = [];
     if (raw.length === 0) {
       return out;
     }
     let rest: string = raw;
-    while (rest.length > 0 && out.length < 20) {
+    while (rest.length > 0 && out.length < maxChunks) {
       if (rest.length <= maxLen) {
         out.push(rest);
         break;

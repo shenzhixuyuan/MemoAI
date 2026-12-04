@@ -71,6 +71,37 @@ export class MemoryDao {
     Events.notifyMemoryChanged();
   }
 
+  /**
+   * 备份恢复专用：连 id 一起写回。
+   *
+   * 普通 insert 不写 id，恢复时 id 会被重新分配；而 notes.memoryIds 里存的是**旧 id**，
+   * 于是恢复完所有便签的「已记住 N 条」链接都会指向别的记忆（或直接悬空）。
+   * 这里保留原 id / createdAt / updatedAt，恢复出来的库与备份时逐字段一致。
+   * 调用方负责包事务（见 MemoryDb.transaction）。
+   */
+  async restore(item: MemoryItem): Promise<void> {
+    await this.db.ready();
+    const bucket: relationalStore.ValuesBucket = {
+      'type': item.type,
+      'subject': item.subject,
+      'predicate': item.predicate,
+      'object': item.object,
+      'content': item.content,
+      'confidence': item.confidence,
+      'source': item.source,
+      'sourceId': item.sourceId,
+      'tags': item.tags,
+      'embedding': item.embedding ?? '',
+      'createdAt': item.createdAt > 0 ? item.createdAt : Date.now(),
+      'updatedAt': item.updatedAt > 0 ? item.updatedAt : Date.now(),
+      'accessCount': item.accessCount
+    };
+    if (item.id !== undefined && item.id > 0) {
+      bucket['id'] = item.id;
+    }
+    await this.db.getStore().insert('memories', bucket);
+  }
+
   /** 删除一条记忆 */
   async delete(id: number): Promise<void> {
     await this.db.ready();
@@ -161,6 +192,20 @@ export class MemoryDao {
     const predicates = new relationalStore.RdbPredicates('memories');
     predicates.equalTo('type', type).orderByDesc('updatedAt').limitAs(limit);
     return await this.queryList(predicates);
+  }
+
+  /**
+   * 记忆总条数。
+   * 「查看记忆」要报「我目前记住了 N 条」，不能用列表长度冒充 —— 列表最多取 30 条。
+   */
+  async count(): Promise<number> {
+    await this.db.ready();
+    const predicates = new relationalStore.RdbPredicates('memories');
+    predicates.greaterThan('id', 0);
+    const rs = await this.db.getStore().query(predicates, ['id']);
+    const rows: number = rs.rowCount;
+    rs.close();
+    return rows > 0 ? rows : 0;
   }
 
   /**

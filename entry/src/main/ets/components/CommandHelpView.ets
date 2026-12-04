@@ -3,6 +3,7 @@
  * 版式与「播放音色」「外观设置」一致：一张白色圆角卡片 + 分组标题 + 行间 0.5vp 分割线。
  */
 import { SettingsDivider, SettingsSectionTitle } from './SettingsKit';
+import { uiFont } from '../service/AppearanceService';
 
 @Component
 export struct CommandHelpView {
@@ -11,10 +12,10 @@ export struct CommandHelpView {
   commandRow(cmd: string, desc: string) {
     Column({ space: 3 }) {
       Text(cmd)
-        .fontSize(13).fontColor('#059669').fontWeight(FontWeight.Medium)
-        .lineHeight(19).width('100%')
+        .fontSize(uiFont(13)).fontColor('#059669').fontWeight(FontWeight.Medium)
+        .lineHeight(uiFont(19)).width('100%')
       Text(desc)
-        .fontSize(11).fontColor('#8C8C8C').lineHeight(17).width('100%')
+        .fontSize(uiFont(11)).fontColor('#8C8C8C').lineHeight(uiFont(17)).width('100%')
     }
     .width('100%').alignItems(HorizontalAlign.Start)
     .padding({ left: 16, right: 16, top: 12, bottom: 12 })
@@ -42,7 +43,7 @@ export struct CommandHelpView {
       .shadow({ radius: 16, color: '#0A000000', offsetY: 4 })
 
       Text('命令要放在句首、直接发在输入框里；只有 /memory 需要加斜杠。')
-        .fontSize(12).fontColor('#8C8C8C').lineHeight(18)
+        .fontSize(uiFont(12)).fontColor('#8C8C8C').lineHeight(uiFont(18))
         .width('100%').padding({ left: 4, right: 4, top: 12 })
     }
     .width('100%')

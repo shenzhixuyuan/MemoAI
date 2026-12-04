@@ -2,6 +2,7 @@ import {
   VoiceConfig, VoiceService, VOICE_PERSON_FEMALE, VOICE_PERSON_MALE,
   VOICE_INSTALLED, VOICE_DOWNLOADABLE, VOICE_UNAVAILABLE, VOICE_UNKNOWN
 } from '../service/VoiceService';
+import { uiFont } from '../service/AppearanceService';
 import { SpeechService } from '../service/SpeechService';
 import { OptionRow, SettingsDivider, SettingsSectionTitle } from './SettingsKit';
 
@@ -209,7 +210,7 @@ export struct VoiceSettingsView {
               }
               .layoutWeight(1).height(4)
               Text(this.downloadPercent + '%')
-                .fontSize(11).fontColor('#8C8C8C').width(36).textAlign(TextAlign.End)
+                .fontSize(uiFont(11)).fontColor('#8C8C8C').width(36).textAlign(TextAlign.End)
             }
             .width('100%').padding({ left: 16, right: 16, bottom: 12 })
             .alignItems(VerticalAlign.Center)
@@ -227,14 +228,14 @@ export struct VoiceSettingsView {
           // 试听行：左侧说明，右侧绿色胶囊按钮，和卡片其它行同一套内边距
           Row({ space: 12 }) {
             Column({ space: 3 }) {
-              Text('试听').fontSize(14).fontColor('#232323').lineHeight(20)
-              Text('用当前音色朗读一句示例').fontSize(11).fontColor('#9A9A9A').lineHeight(16)
+              Text('试听').fontSize(uiFont(14)).fontColor('#232323').lineHeight(uiFont(20))
+              Text('用当前音色朗读一句示例').fontSize(uiFont(11)).fontColor('#9A9A9A').lineHeight(uiFont(16))
             }
             .layoutWeight(1).alignItems(HorizontalAlign.Start)
 
             Row({ space: 4 }) {
               Text(this.downloading ? '下载中' : (this.previewing ? '停止' : '试听'))
-                .fontSize(13).fontWeight(FontWeight.Medium)
+                .fontSize(uiFont(13)).fontWeight(FontWeight.Medium)
                 .fontColor(this.downloading ? '#B3B3B3' : (this.previewing ? '#C0584A' : '#2E5F43'))
             }
             .height(36).constraintSize({ minWidth: 76 }).padding({ left: 14, right: 14 })
@@ -253,7 +254,7 @@ export struct VoiceSettingsView {
         .shadow({ radius: 16, color: '#0A000000', offsetY: 4 })
 
         Text(this.noteText())
-          .fontSize(12).fontColor('#8C8C8C').lineHeight(18)
+          .fontSize(uiFont(12)).fontColor('#8C8C8C').lineHeight(uiFont(18))
           .width('100%').padding({ left: 4, right: 4, top: 12 })
       }
       .width('100%')

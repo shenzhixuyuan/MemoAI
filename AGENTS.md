@@ -220,7 +220,7 @@
   - 查不到（异常/旧系统）记为 `UNKNOWN`，不阻塞用户，播放失败时再降级提示。
 - **入口只在设置页**：点「男声」时若状态为 `GA` 自动开始下载，进度条就地显示在音色行下方（4vp 细条 + 百分比），下载期间试听按钮显示「下载中」且不可点；成功后自动切到男声并提示试听。
 - **聊天页降级**：`SpeechService.createEngine` 失败时先 `statusOf` 再给提示（未下载 → 引导去设置下载；不支持 → 直接说明），并把该音色记入进程内 `demoted`；`VoiceService.save()` 自增 `seq`，`speak()` 发现版本变化就清空 `demoted`，避免"刚下载完仍被降级"。
-- **设置页不再堆内容**：主页面只留「图标砖 + 标题 + 副标题 + 箭头」的菜单行，长内容（命令速查等）一律独立子页（`panel` 整页覆盖 + 返回键分层）。当前顺序：服务商 / WebDAV / 我的记忆 / 头像 / 播放音色 / 外观设置 / 对话命令速查 / 清空全部记忆。
+- **设置页不再堆内容**：主页面只留「图标砖 + 标题 + 副标题 + 箭头」的菜单行，长内容（命令速查等）一律独立子页（`panel` 整页覆盖 + 返回键分层）。当前顺序：服务商 / 备份与恢复 / 我的记忆 / 头像 / 播放音色 / 外观设置 / 对话命令速查 / 清空全部记忆。
 - **`CommandHelpView`**：与音色页同一套版式（白卡 16 圆角 + 12 号灰色分组标题 + 行间 0.5vp `#F0F0F0` 分割线 + 命令 `#059669` 13fp / 说明 `#8C8C8C` 11fp），底部一行 12fp 灰色补充说明。
 
 ---
@@ -339,7 +339,7 @@
 ## 十三、设置分组 · 全屏子页让开导航 · 气泡放大（2026-11-29 第五轮）
 
 ### 13.1 「我的」页按功能分组
-- 顺序固定为：**对话与模型**（服务商管理 / 对话参数 / 播放音色 / 对话命令速查）→ **记忆与数据**（我的记忆 / WebDAV 同步）→ **个性化**（头像设置 / 外观设置）→ **危险操作**（清空全部记忆）。
+- 顺序固定为：**对话与模型**（服务商管理 / 对话参数 / 播放音色 / 对话命令速查）→ **记忆与数据**（我的记忆 / 备份与恢复）→ **个性化**（头像设置 / 外观设置）→ **危险操作**（清空全部记忆）。
 - 每组 = 一个 `groupLabel()` 浅灰小节标题 + 一张白卡（`Column space 4` / padding 上下 6 / 圆角 16 / 阴影 16）。新增设置项先想清楚属于哪一组，**不要往第一张卡尾巴上继续堆**。
 - 危险操作必须单独一组一张卡，不能和正常设置混排。
 
@@ -421,7 +421,7 @@ node "D:/Dev _Environment/DevEco_Studio/DevEco Studio/plugins/codelinter/run/ind
 
 ### 15.4 设置页文案与图标（2026-11-29 二次打磨）
 - **副标题硬约束：只能一行**（≈10 个汉字以内）。折成两行时 `Row` 的箭头会被顶到「图标砖 + 两行文字」整块的垂直中点，与标题不在一条视线，观感就是「箭头没对齐」。`SettingRow` 里已加 `maxLines(1) + Ellipsis` 兜底，但文案本身仍要短——截断比折行更难看。
-- 现用文案：服务商管理「多服务商切换」/ 对话参数「思考强度 · 温度」/ 播放音色「音色 · 语速 · 试听」/ 对话命令速查「内置命令说明」/ 我的记忆「共 N 条」/ WebDAV「云端备份与恢复」/ 头像设置「头像与昵称」/ 外观设置「主题 · 字体 · 排版」/ 开源许可「MIT 许可证全文」/ 清空全部记忆「对话记录一并清除」。
+- 现用文案：服务商管理「多服务商切换」/ 对话参数「思考强度 · 温度」/ 播放音色「音色 · 语速 · 试听」/ 对话命令速查「内置命令说明」/ 我的记忆「共 N 条」/ 备份与恢复「本机备份 · WebDAV 云端」/ 头像设置「头像与昵称」/ 外观设置「主题 · 字体 · 排版」/ 开源许可「MIT 许可证全文」/ 清空全部记忆「对话记录一并清除」。
 - **图标不能重复**：外观设置原本和「服务商管理」共用了 `link`，一眼分不清。新增 `ic_palette.svg`（圆环 + 4 个颜料点 + 拇指孔）并在 `LineIcon` 注册 `palette`。拇指孔与外框必须留 ≥1vp 间隙，贴住会糊成一个「气泡」。
 - **关于分组新增版本号**：`InfoRow`（`@Prop label/value`，无箭头、不绑 onClick）读 `bundleManager.getBundleInfoForSelfSync(GET_BUNDLE_INFO_DEFAULT).versionName`，来源是 `AppScope/app.json5` 的 `versionName`（当前 1.0.0），发版只改那一处。读屏合成「版本号，1.0.0」，不拆两个焦点。
 - 编译 `BUILD SUCCESSFUL`；装到真机逐屏看过（顶部四行 / 个性化 / 关于 / 危险操作），副标题全部单行、箭头对齐，版本号显示 `1.0.0`。
@@ -582,3 +582,400 @@ node "D:/Dev _Environment/DevEco_Studio/DevEco Studio/plugins/codelinter/run/ind
 ### 20.5 对话命令速查文案
 - 「记住…」示例改为：「记住我喜欢简洁的回复，回复内容不超过30字」。
 - 删掉后半句「不用等 AI 回复」（示例里已经在教怎么写约束，这句说明是多余的）。
+
+## 二十一、空态误报「已配置」+ 长按删错 + 气泡宽度统一 + 命令重复注入（2026-12-03 夜）
+
+### 21.1 「明明没配 Key 却显示已配置」：刷新方向反了
+
+`ChatView.refreshReady()` 本身没错（读 `ProviderDao.getEnabled()` 的 apiKey），错在**触发时机**：
+
+| | 旧行为 | 结果 |
+|---|---|---|
+| 广播点 | `Index.switchTab(2)` 进设置页时 `setOrCreate('settingsEnter')` | 广播发生在**改动之前** |
+| 监听方 | `ChatView` 的 `@StorageLink('settingsEnter')` | 改完 Key **回到对话页没有任何信号** |
+
+所以「进设置 → 清空 Key → 回对话」这条最常见的路径上，`llmReady` 永远停在上一次的值。
+修法：
+
+- `Index.switchTab(0)` 广播 `chatEnter`，`ChatView` 监听它 → 读的是「回到对话」这一刻的真实状态。
+- 判断口径收紧成「服务商存在 + apiKey 非空 + baseUrl 非空」，和 `LlmService.resolveActiveConfig` 一致。
+- `try/catch` 兜底：**读库失败一律当未配置**。宁可让用户多点一次「去配置」，也不能没 Key 时显示已配置。
+- 加一行 `Logger.info`：`配置状态：已配置/未配置（服务商=… ，key=有/空）`，下次再出这类问题直接看日志。
+
+### 21.2 长按删除删错：ForEach 闭包捕获的 index 是旧的
+
+`ForEach` 的 key 用的是 `msg.id`，删掉一条之后其余节点 **key 没变 → 不重建**，
+于是 `LongPressGesture` 闭包里捕获的 `index` 还是删除前的下标。表现是「删第 3 条，再长按第 5 条，删的是第 6 条」。
+
+- 改成**传 `msg` 本体**：`confirmDeleteMessage(msg)` 存 `pendingDeleteId` + `pendingDeleteAt`（老数据没 id 时按 createdAt）。
+- 弹窗确认时用 `indexOfMessage(id, createdAt)` **重新定位**再删 —— 弹窗停留期间列表也可能变（流式回复落库）。
+- 同类问题一并修：朗读高亮 `playingIndex`（下标）→ `playingKey`（`msgKey(msg)` = id / createdAt）。
+
+**通用结论**：凡是「点了之后还要等一等才生效」的操作，都不要捕获 ForEach 的 index，改用 id。
+
+### 21.3 气泡比输入框窄：List 量宽度量的是内容宽
+
+`List` 上有 `padding({left:16,right:16})`，`onAreaChange` 返回的 `newArea.width` 是**扣掉 padding 的内容宽**，
+再减一次 `BUBBLE_MARGIN*2` 就变成「输入框 100%、气泡 91%」。
+
+- 量宽度改到根容器（全宽），`bubbleMaxWidth = 全宽 − 32`；List 的 padding 仍是 16，两者对齐。
+- `TEXT_SLACK` 6 → 2：长文本气泡能真正撑到与输入胶囊同宽。
+- 便签页左右 18 → 16，与对话页、设置页统一成 16。
+
+### 21.4 命令消息重复注入：一句话进了三四次 prompt
+
+「记住我喜欢简洁的回复」这条命令，旧版会同时出现在：
+
+1. `history`（作为 user 消息发给模型）
+2. 记忆段「用户画像 · 长期重点」（它就是那条记忆）
+3. 记忆段「近期话题摘要 · 用户原话摘录」（从 chat_messages 摘的）
+4. 记忆段「最近对话」（同样是 chat_messages）
+5. 「相关旧事 · 按需检索」命中同一条
+
+而且用户把记忆删掉后，**chat 里的旧命令会把内容重新"说"给模型听**，等于删除不生效。
+
+- 新增 `CHAT_LOCAL_MARK = '#local'`（写在 `chat_messages.usedMemoryIds` 里，老库不用迁移，该字段本来只写不读）。
+- 命令消息与它的一行回执入库时打上标记；`ChatView.rebuildHistory()` 与 `MemoryService.buildContextSection()`
+  双双跳过带标记的消息，以及「命令 → 紧随其后的 assistant 回执」这一对（兼容改动前的旧数据）。
+- 结果：同一句话在 prompt 里只剩**记忆段那一条**，token 省下来，删除也真的生效。
+- 命令仍然留在界面上当聊天记录，只是不再进上下文。
+
+---
+
+## 二十二、记忆上下文重构：主动记忆不缩、摘要去重、淘汰顺序反转（2026-12-03 深夜，1.02）
+
+一次性审查记忆链路，发现四处「白烧 token 且效果更差」的问题，本轮全部改掉。改逻辑时**必须同步改
+「关于 → 记忆是怎么工作的」里的数字**（`MemoryGuideView.ets` 顶部有对照表）。
+
+### 22.1 两类记忆分开对待
+
+| | 判据 | 上下文里的待遇 |
+|---|---|---|
+| 主动存入 | `source==='manual'` 或 `predicate==='记住'` 或 `tags` 含 `explicit` | 全文注入，**不 trim**；单独 12000 估算 token 预算；超了整条跳过，绝不截半条 |
+| 自动抽取 | 其余 | 单条压到 120 token 内，最多 12 条；与检索/摘要共享 2200 预算 |
+
+- 为什么三选一而不是只看 tags：老版本写入的数据没有 `explicit` 标记，用户已经存进去的人设模板
+  不能因为升级就变成"会被截断"的那一类。`addManualFromText` 现在会写 `explicit`。
+- **第一条主动记忆无条件装入**（哪怕自己就超预算）：用户刚交代的人设必须完整在场，这是「不要一刀切」的底线。
+- 主动记忆段标题是 `[我主动让你记住的内容 · 完整原文]`，排在自动事实之前 —— 它最能定义"该怎么回答我"。
+
+### 22.2 摘要与「最近对话」互不重叠
+
+旧版两段都从最后一条往回取：摘要取最后 12 条用户原话（每条 ≤100 token），最近对话取最后 8 条消息，
+同一句话在 prompt 里出现两遍，白烧 300~500 token/轮。
+
+- 现在 `summaryEvents = eventRows.slice(0, len - recentMessages)`，摘要只覆盖最近对话**之前**的那一段。
+- 淘汰顺序也反转了：旧版先删「关键词相关记忆」、最后才删「近期对话」，等于把和当前问题最相关的证据
+  第一个扔掉。现在是 `摘要 → 检索 → 自动事实 → 关键词相关`（摘要重复度最高，先砍；相关记忆最后砍）。
+- 检索结果再排除一次已出现在「最近对话」里的消息 id。
+
+### 22.3 `searchByTerms` 的 AND/OR 优先级坑（真 bug）
+
+```ts
+// 错：a OR b OR c AND createdAt>=? → 只有最后一个 like 受时间约束
+// 对：(a OR b OR c) AND createdAt>=? AND usedMemoryIds<>'#local'
+predicates.beginWrap();
+for (...) { like / or().like }
+predicates.endWrap();
+if (since > 0) predicates.and().greaterThanOrEqualTo('createdAt', since);
+predicates.and().notEqualTo('usedMemoryIds', CHAT_LOCAL_MARK);
+```
+
+- 后果一：「换个新上下文」后的检索其实没被边界限制住，前几个关键词命中的旧消息照样漏回来。
+- 后果二：命令原文（记住…）会从「相关旧事」段漏进 prompt —— 上一轮修的重复注入漏了这条路径。
+- `CHAT_LOCAL_MARK` 常量从 `MemoryService` 挪到 `MemoryDb`，三处（ChatDao / MemoryService / ChatView）
+  统一从那里 import，避免 SQL 层再手写一遍魔法字符串。
+
+### 22.4 其它
+
+- `listFactsText` 用 `MemoryDao.count()` 报总数（之前 `listAll(30)` 取多少报多少，超过 30 条就谎报）。
+- 删掉死代码 `recallForChat` / `RecallResult`，删掉 `MemoryPolicy` 里四个从未被读取的配置项
+  （`maxSessionInputTokens` / `reservedTokens` / `maxTurns` / `maxAgeMinutes`）——留着只会让人以为调了有用。
+- 关于页新增「记忆是怎么工作的」入口（`MemoryGuideView`），子页返回走 `guideFrom`，与开源许可同构。
+  版式沿用命令速查：白卡 + 浅灰分组标题 + 0.5vp 分割线，页边距由 SettingsView 子页容器统一给。
+
+**仍未做**：`importSnapshot` 恢复时不保 id（`notes.memoryIds` 会错指）、每轮对话额外一次抽取调用、
+`accessCount` 语义（主动记忆每轮 +1 是符合定义的，暂不改）。
+
+---
+
+## 二十三、备份与恢复：本机快照 + WebDAV 收进同一页（2026-12-04，1.02）
+
+### 23.1 页面
+
+「我的 → 备份与恢复」（`BackupView.ets`，原 `WebDavView.ets` 已删除）。两段：
+
+1. **本机备份** —— `LocalBackupService` 把整库快照写到 `files/backups/memoai-YYYYMMDD-HHmmss.json`，
+   最多保留 10 份（`KEEP_MAX`，超出按时间删最旧）；列表里可单份恢复 / 删除。
+2. **WebDAV 云端** —— 原表单原样收进来（地址 / 用户名 / 应用密码 / 自动上传 / 测试连接 / 上传 / 恢复）。
+
+两条路**共用** `BackupSnapshot` 与 `MemoryService.importSnapshot()`，只有"存到哪"不同。
+恢复逻辑绝不能写两份，否则迟早出现"云端能恢复、本机恢复错位"。
+
+### 23.2 恢复的三条铁律
+
+旧 `importSnapshot` 用普通 `insert` 逐条写回，有三个隐患，本轮全修：
+
+| 铁律 | 不这么做会怎样 |
+|---|---|
+| **保留原 id** | id 被重新分配，而 `notes.memoryIds` 存的是旧 id —— 所有便签的「已记住 N 条」指向别人的记忆或悬空。`MemoryDao.restore` / `NoteDao.restoreFromSnapshot` / `ChatDao.restore` 连 id 一起写 |
+| **整库单事务** | 先删后写，中途失败留下半空库，原数据已没了。`MemoryDb.transaction()` 包住 DELETE + 逐条 INSERT，失败整体回滚 |
+| **时间戳原样写回** | 刷成 `Date.now()` 会让便签排序、对话先后全乱。恢复走专用 `restore*`，不走会刷新 `updatedAt` 的普通 `insert` |
+
+补充：
+
+- **恢复后 `ChatContextService.clear()`**：备份可能拍在「换个新上下文」之前，旧边界会指向比所有恢复消息都新的时间点，结果界面有聊天记录、`history` 却是空的。
+- **广播 `Events.DATA_RESTORED`**：`ChatView` 监听后整表重读消息并重建 history；不重读的话用户接着发消息，模型还能看见数据库里已不存在的旧对话。
+- **恢复前自动留回滚点**：`BackupView` 在覆盖前先 `LocalBackupService.create()`，失败则中止恢复 —— 不能"旧数据没了、新数据也没进来"。
+- **自动上传的空库保护**：`autoSyncIfEnabled()` 在本机记忆/便签/对话全为空时直接跳过，避免冷启动把云端唯一备份覆盖成空。
+
+### 23.3 快照格式 v2
+
+`version: 2` 增加 `folders: string[]`（空文件夹也要备份，否则恢复后分类会少几个）。
+导入同时接受 v1：没有 `folders` 时从 `notes[].folder` 反推。`FolderDao.restoreAll()` 整表重建，
+避免恢复旧备份时后来新建的文件夹残留。
+
+**备份内容**：记忆 / 便签（含回收站）/ 对话 / 文件夹。
+**不含**：服务商与 API Key、头像、外观 —— 属隐私取舍，页面上已写明"换机后需重新配置"。
+
+### 23.4 顺手收紧自动抽取
+
+`ingest()` 是每轮对话之外**额外**一次模型调用，之前每轮必发：
+
+- 少于 8 字、短问句（问号结尾且 <40 字）、一分钟内重复同一句 → 跳过（`shouldExtract()`）；
+- `LlmService.extractFacts(text, maxChunks = 3)`：默认最多 3 块 ≈ 5400 字；便签「喂给 AI」是显式操作，传 20。
+
+### 23.5 已知限制
+
+- 私有目录里的那份备份用户拿不到、卸载即删（已在 1.04 补上「导出到文件」，见第二十五章）。
+- 云端只有一份固定文件名快照，没有多版本；上传即覆盖。
+
+---
+
+## 二十四、备份拆两页、清空记忆补事件、外观字号全页跟随（2026-12-04，1.03）
+
+### 24.1 备份与恢复拆成「入口页 + 两个子页」
+
+原来一个滚动页里塞着本机列表和一整套 WebDAV 表单，用户反馈"太挤"。现在：
+
+| 页面 | 文件 | 内容 |
+|---|---|---|
+| 备份与恢复 | `BackupView.ets` | 只有两个 `SettingRow`：本机备份（N 份 · 今天 00:30）/ WebDAV 云端（已同步 · 时间），副标题即状态，不点进去也知道有没有备份 |
+| 本机备份 | `LocalBackupView.ets` | 立即备份 + 备份列表（时间 / 自动标记 / 大小 / 恢复 / 删除） |
+| WebDAV 云端 | `WebDavBackupView.ets` | 地址 / 账号 / 应用密码 / 自动上传 / 测试 / 上传 / 恢复 |
+
+- 菜单行 `SettingRow` 从 `SettingsView.ets` 挪到 `SettingsKit.ets` 并导出 —— 子页要用，
+  但子页反向 import `SettingsView` 会形成循环依赖。
+- `panel` 新增 `backupLocal` / `backupDav`，返回键与标题栏都先回 `backup`（入口页）再退设置首页，
+  避免从子页直接跳回首页、用户以为迷路。
+- 两页共用 `LocalBackupService` / `WebDavService` + `MemoryService.importSnapshot()`，恢复逻辑只有一份。
+
+### 24.2 本机备份与恢复的加固（`LocalBackupService`）
+
+| 改动 | 为什么 |
+|---|---|
+| 先写 `.tmp` 再 `rename` | 写到一半被杀 / 空间不足时，坏文件不会出现在列表里，也不会被 `trim()` 当成"最旧的一份"挤掉好文件 |
+| 同一秒内重名自动 `-2` | 「立即备份」连点两次、或恢复前自动回滚点与手动备份撞在同一秒，会互相覆盖 |
+| 自动回滚点命名 `memoai-auto-*` | 列表里能标出「自动」，用户分得清哪份是自己建的 |
+| 新增 `inspect(name)` | 点「恢复」先只读解析，把"这份里有记忆几条 / 便签几条 / 对话几条"写进确认弹窗，覆盖前知道自己在覆盖什么 |
+| 列表跳过 < 20 字节的文件 | 历史上写坏的残留不再混进列表 |
+| 删除加二次确认 | 之前点一下就删掉备份文件，误触代价太大 |
+
+### 24.3 「清空全部记忆」为什么看起来没删对话
+
+数据库其实删了（`DELETE FROM chat_messages`），问题在 UI 层：Tabs 一次性创建，对话页不会重新
+`aboutToAppear`，内存里的 `messages` 还挂着旧消息；下一条消息进来时 `rebuildHistory()` 又按这份
+旧数组重建上下文 —— 清空等于没生效。
+
+修法（`MemoryService.clearAllMemory()`）：
+
+1. `ChatContextService.clear()`：旧的「换个新上下文」边界必须归零，否则恢复/清空后边界仍指向未来某个时间点；
+2. `Events.notifyDataRestored()`：对话页整表重读（复用恢复备份的通道）；
+3. `Events.notifyMemoryChanged()`：我的记忆列表刷新。
+
+`ChatDao.clear()` 同时从谓词删除改成 `DELETE FROM chat_messages`：整表清空没有条件可写错。
+
+### 24.4 外观设置只有部分文字跟着字号变（真 bug）
+
+`uiFont()` 依赖模块级 `uiScale`，自身不是响应式的。父组件 `config` 变化会重跑 build，
+但**子组件的 `@Prop` 没变就不会重建**，子组件内部的 `uiFont()` 也就不会重新执行 ——
+于是「显示模式 / 列表视图」这 8 个字（`labelSize` 由父组件按值传入）会变，其余行全部不动。
+
+修法：
+
+- 外观页新增 `scaleNow() = AppearanceService.scaleOf(config.bodyFontSize)` 与 `f(n)`，
+  所有字号都由父组件现算后传入（`textScale`）；`FontValueRow` / `StepperRow` / `StepperKey` / `SwitchRow`
+  用 `Math.round(base * textScale)` 取字号。
+- `SettingsSectionTitle` / `SegmentedControl` / `OptionRow` 增加可选 `textScale`（默认 0 = 原行为），
+  只在外观页传值，其它设置页不受影响。
+- **属性名不能叫 `scale`**：与 `CustomComponent` 基类/通用属性冲突（10505001），实际用了 `textScale`。
+- 用 `config.bodyFontSize` 现算而不是等 `persist()` 里的 `uiScale`：否则每次点 ± 会先按旧比例渲染一帧，
+  观感是"点一下没反应、再点才变"。
+
+补充（同一天发现，同一根因）：**设置首页也是常驻页面**。子页只是盖在首页上，改完字号退回来时
+`SettingsView` 不重建，`SettingRow` / `SettingsSectionTitle` 的 `@Prop` 也没变 —— 首页整体仍是旧字号。
+现在 `SettingRow`、`SettingsSectionTitle` 各自 `@StorageLink(AppearanceService.VERSION_KEY)` +
+`@Watch` 同步 `textScale`；`SettingsView` 复用已有的 `appearanceVersion` 监听，在 `reloadHeaderTop()`
+里一并更新 `textScale` 并用 `f(n)` 取字号。`AppearanceService.currentScale()` 供这些常驻组件读取当前系数。
+
+**同样不能把方法/属性命名成 `scale`**（与通用属性冲突，见上面 10505001）。
+
+### 24.5 便签编辑页两个按钮拉开
+
+`NotesView` 编辑页底部原来 `Row({space:10})` 左对齐，「喂给AI / 已记住」与「删除便签」只隔 10vp。
+改成 `.justifyContent(FlexAlign.SpaceBetween)`：主动作在左、破坏性操作贴右，误触概率和视觉分组一起解决。
+
+---
+
+## 二十五、备份能带出应用了：DocumentViewPicker 导出/导入 + 标题字号统一（2026-12-04，1.04）
+
+### 25.1 导出到文件 / 从文件恢复（`LocalBackupService`）
+
+之前「本机备份」只写私有目录 `files/backups`，用户拿不出来、卸载即删 —— 只有回滚价值，没有迁移价值。
+本轮补上系统文件选择器这一环：
+
+| 方法 | 做什么 |
+|---|---|
+| `exportToFile()` | `exportSnapshot()` → `DocumentViewPicker.save({newFileNames:[MemoAI-YYYYMMDD-HHmmss.json]})` → 按返回的 uri 写文件。返回 uri，用户取消返回 `''` |
+| `pickFile()` | `DocumentViewPicker.select({fileSuffixFilters:['.json']})` → **只读解析**，返回 `ExternalBackupInfo`（uri/文件名/三类条数/导出于），不碰数据 |
+| `restoreFromFile(uri)` | 重新读一次文件再 `importSnapshot()`；文件被改过/移走就明确失败 |
+
+要点：
+
+- **写/读都用 uri，不当普通路径用**。picker 给的是 `file://docs/...`，写用 `fs.open(uri, WRITE_ONLY|CREATE|TRUNC)` + `write` + `fsync`，
+  读用 `fs.open(uri, READ_ONLY)` + `fs.stat(fd)` + `fs.read(fd, buffer)` + `util.TextDecoder`（`fs.readText` 只吃沙箱路径）。
+- **导出打包的是当前数据**，不是复制私有目录里那份旧备份 —— 用户要的是"现在这一刻的快照"。
+- **取消不算失败**：`exportToFile` 返回空串时页面不留"已导出"的假回执。
+- 界面分两张卡：「本机备份」（私有目录，快速回滚点）与「导出与导入」（实体文件，换机/拷电脑）。
+  覆盖恢复前仍先 `create(true)` 存回滚点，存不下就中止。
+- 快照格式、`importSnapshot`、`folders` v2 兼容全部复用，没有第二套恢复逻辑。
+
+### 25.2 标题字号统一（`AppearanceService`）
+
+`TITLE_PAGE = 22` / `TITLE_SUB = 18` 两个常量 + `AppearanceService.titleSize(config, base)`。
+
+之前同一层级的标题三个尺寸：对话顶部昵称 18、便签分类名 20、设置「设置」22，而且对话/便签那两个
+**完全不跟随字号设置**。现在：
+
+- 三个一级页面标题统一 `TITLE_PAGE`，设置子页标题 `TITLE_SUB`，便签子页（编辑便签 / 转移到文件夹 / 关联记忆）
+  标题与返回箭头也走 `titleSize()`；
+- `titleSize()` 收 `config` 而**不是**读模块级 `uiScale`：`config` 是 `@State`，改了才会触发重绘；
+  读模块变量在子组件 `@Prop` 没变时不会重跑（和 24.4 同一个坑）；
+- 三个主页面的标题栏内边距统一成 `left/right 16 · top 8+headerTop · bottom 8`（原来 20/16/16 与 10/8/10 三种）。
+  设置页标题左边距 20 而卡片是 16，标题和卡片的左边缘本来就差 4vp，这次一并对齐。
+
+### 25.3 子页字号全部接入 `uiFont()`
+
+`LicenseView` / `CommandHelpView` / `WebDavBackupView` / `LocalBackupView` / `VoiceSettingsView` /
+`ProviderSettingsView` / `BackupView` 里的 `fontSize(N)` / `lineHeight(N)` 字面量全部改成 `uiFont(N)`。
+此前这些页面完全不跟随字号设置，和「关于」「头像设置」并排看，同样是子页却一个会变大一个不变。
+
+**注意**：这些子页是在 `panel` 切换时新建的，进去时读到的就是当前 `uiScale`，所以不需要再各自订阅
+`VERSION_KEY`；需要**实时**变化的只有常驻页面（三个主页面、`SettingRow`、`SettingsSectionTitle`）。
+
+## 二十六、真机装机 + 昵称标题截断/字重修正（2026-12-04，1.05）
+
+### 26.1 无线调试与装机的两个坑
+
+- 该版本 `hdc` **没有 `connect` 子命令**，无线调试是 `hdc tconn <ip>:<port>`，连上后 `list targets -v` 会显示 `TCP / Connected`。
+- `hdc file recv /data/local/tmp/x.jpeg ./x.jpeg` 在 Git Bash 里会被 MSYS 改写路径（报 `path:D:/.../data/local/tmp/...`），
+  必须加 `MSYS_NO_PATHCONV=1`。
+
+### 26.2 对话页昵称被截断成「~ 爱聊天的兔…」
+
+原写法是 `Blank() + Text(constraintSize({ maxWidth: '62%' })) + Blank()`。`constraintSize` 的百分比
+按**扣掉左右各 44 固定占位后**的剩余宽度解析（448 − 88 = 360，62% ≈ 223vp），22fp 下
+「~ 爱聊天的兔兔 ~」十个字符放不下，末尾的 `~` 被省略号吃掉。
+
+改成 `layoutWeight(1) + textAlign(TextAlign.Center)` 占满中间区；左右各 44 的占位等宽，标题依然真正居中。
+`maxLines(1) + Ellipsis` 保留，超长昵称仍优雅截断。
+
+### 26.3 三处大标题的「看起来不一样大」
+
+字号都是 `titleSize(TITLE_PAGE)` = 22 × scale，但字重/颜色没统一：
+
+| 页面 | 字重 | 颜色 |
+| --- | --- | --- |
+| 对话顶部昵称 | ~~Bold~~ → **Medium** | ~~#333333~~ → **#1A1A1A** |
+| 便签分类名 | Medium | #232323 |
+| 设置「设置」 | Medium | #1A1A1A |
+
+同字号下 Bold 视觉上大一圈，用户直接感知为「昵称为什么这么大」。三处统一 `Medium + #1A1A1A + letterSpacing 0.6`。
+
+### 26.4 便签分类名限宽
+
+分类名是用户自定内容，补 `maxLines(1) + textOverflow(Ellipsis) + constraintSize({ maxWidth: '56%' })`，
+字号放大后长文件夹名不会把「+ 新建」「搜索」挤出屏幕。
+
+### 26.5 大标题回调：22 → 18（1.06）
+
+真机上（正文字号 21fp，缩放 1.235）`TITLE_PAGE=22` 实渲染约 27fp，横排「~ 爱聊天的兔兔 ~」
+几乎撑满整行、字面过重，用户直接判定「观感 low」。
+
+`TITLE_PAGE` 22 → **18**，`TITLE_SUB` 18 → **16**（保持「子页比一级小一档」的关系）。
+同一设置下实渲染约 22fp / 20fp。三处仍共用 `TITLE_PAGE`，切 Tab 不会跳字号。
+
+**取舍**：18 档下页面标题与卡片内列表项标题（16fp）只差 2fp，层级偏弱；若后续觉得「标题压不住」，
+往上调到 20 而不是回 22 —— 22 在放大字号下会重新撑满。
+
+### 26.6 去掉「设置」大标题 + 首个 release 包（1.02）
+
+- 设置页顶部那行「设置」二字已删（2026-12-04 用户要求）。`SettingsView.build()` 里原来那个标题 `Row`
+  换成 `Row().width('100%').height(this.headerTop + 8)` —— **只保留状态栏避让高度**，否则 Scroll 会顶到状态栏下面。
+  `TITLE_PAGE` 在该文件已无引用，import 一并收窄，避免未使用告警。
+- `versionCode` 1070000 / `versionName` 1.02。**versionCode 不能往回退**：`bm install -r` 对低版本直接报
+  `9568263 install version downgrade`，要保持手机上已有数据就只能让 code 单调递增，`versionName` 只负责显示。
+- release 构建：`assembleHap --mode module -p product=default -p buildMode=release`，产物 `debug:false`、
+  786 KB（比 debug 包小一半，无调试符号）。签名沿用 HoKit 的 debug 证书链**可以装**，
+  但 `appProvisionType` 仍为 `debug`，受 AGC profile 的设备白名单限制，且不能用于应用市场提审 ——
+  真正对外发布需要 AGC 重新申请 release 证书 + release profile。
+
+### 26.7 空标题行的高度怎么算（1.02，按「容器对齐」校准过两次）
+
+删掉「设置」二字后要留一行等高空白，**目标是让设置页第一张卡片与便签页第一张卡片顶边齐平**，
+不是让内容回到「带标题时」的位置 —— 这两件事差 62px，踩过两次：
+
+| 写法 | 设置页首卡顶边 | 便签页首卡顶边 | 结论 |
+| --- | --- | --- | --- |
+| `headerTop + 8` | 内容整体上移 45vp | 317px | 太贴状态栏 |
+| `headerTop + f(TITLE_PAGE)*1.5 + 16` | 379px | 317px | 整页低 62px，滑动切换时「上面空一块」 |
+| `headerTop + f(TITLE_PAGE)*1.5 - 2` | **318px** | 317px | 对齐（差 1px） |
+
+```ts
+Row().width('100%').height(this.headerTop + this.f(TITLE_PAGE) * 1.5 - 2)
+```
+
+`f(TITLE_PAGE) * 1.5` ≈ 标题行高；`-2` 是抵消分组标题自带的 `padding top 6` 与卡片间距差。
+用 `f()` 而不是写死像素，字号放大时留白同步变宽。
+
+**校准方法**（别靠肉眼估算截图）：`uitest dumpLayout` 导出布局树，取两页
+「第一张白色卡片所在 `Column` 的 bounds 顶边」直接比数，比截图对比可靠得多 ——
+截图缩放比例不确定，肉眼读出来的 y 和实际布局差过 50px。
+
+**别用 `visibility(Visibility.None)` 或 `opacity(0)` 去「隐藏」标题**：前者不占位等于没写，
+后者会把一个不可见文本留在无障碍树里，且字号一变高度就跟着变，比显式算高度更难控。
+
+### 26.8 返回按钮：间距 / 垂直居中 / 48dp 热区（1.02）
+
+用户反馈「‹ 和标题挤在一起，看着像一段整体文本，点返回有误触的压迫感」。抽成 `SettingsKit.BackButton`
+统一收口，四个子页共用（设置子页 1 处 + 便签编辑 / 选择文件夹 / 关联记忆 3 处）。
+
+**三点缺一不可**：
+
+| 问题 | 做法 |
+| --- | --- |
+| 间距太近 | 图标盒右侧 `margin right: 14`；父 Row 不再用 `space: 8` |
+| 垂直没对齐 | 图标盒固定 `28×44` + `justifyContent(Center)`，父 Row 显式 `alignItems(VerticalAlign.Center)` |
+| 热区不足 | `responseRegion({ x: -10, y: -2, width: 48, height: 48 })` |
+
+**热区不能靠放大盒子**：把盒子做成 48 宽会把标题整体右移 24vp，顶部左对齐全乱。
+`responseRegion` 只扩点击范围、不参与布局，视觉尺寸一个像素都不变。
+
+**为什么 8vp 的 space 看起来还是挤**：`‹` 字形自带 6~8vp 左右的边距，`space: 8` 实际视觉只剩 10vp 出头，
+字号放大后边距还会变小（字形按比例，盒子不按）。所以间距要给到 margin 14，视觉才有 20vp+。
+
+**验证方式**（别只看截图）：
+1. `uitest dumpLayout` 取图标盒 bounds 与标题 Text bounds，算右边距与两者垂直中心是否相等；
+2. 点一个**图标盒之外、热区之内**的坐标（如 x=30，盒子从 54 起），确认仍能返回 —— 这一步才能证明热区真的扩了。
+
+实测：设置子页与便签编辑页均是「图标盒右 149px / 标题左 196px」（13.4vp），两者垂直中心都在 202.5px。
