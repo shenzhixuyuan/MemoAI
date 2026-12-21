@@ -86,11 +86,16 @@ export class WebDavService {
 
   /** 上传到云端：导出快照 -> PUT JSON */
   async upload(): Promise<string> {
+    const snapshot: BackupSnapshot = await this.memoryService.exportSnapshot();
+    return await this.uploadSnapshot(snapshot);
+  }
+
+  /** 上传一份已经导出的快照（自动同步与手动上传共用，避免导出两次） */
+  private async uploadSnapshot(snapshot: BackupSnapshot): Promise<string> {
     const config: WebDavConfig = await ConfigService.getWebDavConfig();
     if (config.serverUrl.trim().length === 0) {
       throw new Error('请先配置 WebDAV');
     }
-    const snapshot: BackupSnapshot = await this.memoryService.exportSnapshot();
     const body: string = JSON.stringify(snapshot);
     const req: http.HttpRequest = http.createHttp();
     try {
@@ -161,6 +166,13 @@ export class WebDavService {
     if (!config.autoSync || config.serverUrl.trim().length === 0) {
       return '';
     }
-    return await this.upload();
+    const snapshot: BackupSnapshot = await this.memoryService.exportSnapshot();
+    // 空库保护：本机什么都没有时绝不往云端推。
+    // 冷启动就自动上传，一旦本机数据被清空/恢复失败变成空库，这一脚会把云端唯一的备份也覆盖成空。
+    if (snapshot.memories.length === 0 && snapshot.notes.length === 0 && snapshot.chatMessages.length === 0) {
+      Logger.warn(TAG, '本机数据为空，跳过自动上传，避免覆盖云端备份');
+      return '';
+    }
+    return await this.uploadSnapshot(snapshot);
   }
 }

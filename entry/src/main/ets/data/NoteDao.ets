@@ -35,6 +35,32 @@ export class NoteDao {
     return await this.db.getStore().insert('notes', this.toBucket(item, true));
   }
 
+  /**
+   * 备份恢复专用：连 id 和时间戳一起写回。
+   * 时间戳不能刷新成"现在"，否则恢复后便签按更新时间排序会整体乱掉。
+   * 调用方负责包事务（见 MemoryDb.transaction）。
+   */
+  async restoreFromSnapshot(item: NoteItem): Promise<void> {
+    await this.db.ready();
+    const bucket: relationalStore.ValuesBucket = {
+      'title': item.title,
+      'content': item.content,
+      'tags': item.tags,
+      'memoryIds': item.memoryIds,
+      'isSyncedToMemory': item.isSyncedToMemory ? 1 : 0,
+      'folder': item.folder.length > 0 ? item.folder : '默认',
+      'isStarred': item.isStarred ? 1 : 0,
+      'isPinned': item.isPinned ? 1 : 0,
+      'deletedAt': item.deletedAt,
+      'createdAt': item.createdAt > 0 ? item.createdAt : Date.now(),
+      'updatedAt': item.updatedAt > 0 ? item.updatedAt : Date.now()
+    };
+    if (item.id !== undefined && item.id > 0) {
+      bucket['id'] = item.id;
+    }
+    await this.db.getStore().insert('notes', bucket);
+  }
+
   async update(item: NoteItem): Promise<void> {
     await this.db.ready();
     const predicates = new relationalStore.RdbPredicates('notes');

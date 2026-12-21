@@ -57,6 +57,18 @@ export struct LineIcon {
     if (this.name === 'copy') {
       return $r('app.media.ic_copy');
     }
+    if (this.name === 'format') {
+      return $r('app.media.ic_format');
+    }
+    if (this.name === 'quote') {
+      return $r('app.media.ic_quote');
+    }
+    if (this.name === 'close') {
+      return $r('app.media.ic_close');
+    }
+    if (this.name === 'drag') {
+      return $r('app.media.ic_drag');
+    }
     if (this.name === 'search') {
       return $r('app.media.ic_search');
     }
@@ -84,8 +96,29 @@ export struct LineIcon {
     if (this.name === 'send') {
       return $r('app.media.ic_send');
     }
+    if (this.name === 'plus') {
+      return $r('app.media.ic_plus');
+    }
+    if (this.name === 'image') {
+      return $r('app.media.ic_image');
+    }
+    if (this.name === 'camera') {
+      return $r('app.media.ic_camera');
+    }
+    if (this.name === 'file') {
+      return $r('app.media.ic_file');
+    }
     if (this.name === 'stop') {
       return $r('app.media.ic_stop_fill');
+    }
+    if (this.name === 'check') {
+      return $r('app.media.ic_check');
+    }
+    if (this.name === 'bookmark') {
+      return $r('app.media.ic_bookmark');
+    }
+    if (this.name === 'refresh') {
+      return $r('app.media.ic_refresh');
     }
     return solid ? $r('app.media.ic_chat_fill') : $r('app.media.ic_chat');
   }

@@ -1,5 +1,6 @@
 import { image } from '@kit.ImageKit';
 import { AvatarService } from '../service/AvatarService';
+import { HapticService } from '../service/HapticService';
 
 /**
  * 头像「移动和缩放」页（参照 QQ）：圆形裁剪框；图片可拖动、双指缩放；
@@ -133,7 +134,7 @@ export struct AvatarCropView {
           Text('‹').fontSize(28).fontColor('#FFFFFF')
         }
         .width(44).height(44).justifyContent(FlexAlign.Center)
-        .onClick((): void => { this.onCancel(); })
+        .onClick((): void => { HapticService.tap(); this.onCancel(); })
 
         Blank()
         Text('移动和缩放').fontSize(17).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
@@ -145,7 +146,7 @@ export struct AvatarCropView {
         }
         .width(64).height(36).borderRadius(18)
         .backgroundColor('#10B981').justifyContent(FlexAlign.Center)
-        .onClick((): void => { this.finish(); })
+        .onClick((): void => { HapticService.confirm(); this.finish(); })
       }
       .width('100%').height(56).padding({ left: 12, right: 12 })
       .backgroundColor('#000000')

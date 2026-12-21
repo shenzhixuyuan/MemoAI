@@ -2,6 +2,8 @@ import { common, Want } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { LineIcon } from './LineIcon';
 import { uiFont } from '../service/AppearanceService';
+import { HapticService } from '../service/HapticService';
+import { SETTING_ROW_PAD_V, SETTING_CARD_PAD_V, SETTING_CARD_GAP } from './SettingsKit';
 
 /** 项目开源仓库（点「开源仓库」用系统浏览器打开） */
 const REPO_URL: string = 'https://github.com/shenzhixuyuan/MemoAI';
@@ -10,6 +12,7 @@ const REPO_LABEL: string = 'github.com/shenzhixuyuan/MemoAI';
 /** 关于页的一行：图标砖 + 标题/副标题 + 箭头，整行可点 */
 @Component
 struct AboutRow {
+  @StorageLink('interfaceFont') interfaceFont: string = '';
   @Prop icon: string = 'note';
   @Prop title: string = '';
   @Prop subtitle: string = '';
@@ -27,7 +30,7 @@ struct AboutRow {
 
       Column({ space: 2 }) {
         Text(this.title).fontSize(uiFont(15)).fontWeight(FontWeight.Medium)
-          .fontColor('#232323').lineHeight(uiFont(21)).maxLines(1)
+          .fontColor('#232323').fontFamily(this.interfaceFont).lineHeight(uiFont(21)).maxLines(1)
           .accessibilityRole(AccessibilityRoleType.TEXT)
         Text(this.subtitle).fontSize(uiFont(11)).fontColor('#8C8C8C')
           .lineHeight(uiFont(17)).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -39,13 +42,13 @@ struct AboutRow {
       Text('›').fontSize(uiFont(20)).fontColor('#C9C9C9')
         .accessibilityRole(AccessibilityRoleType.TEXT).accessibilityLevel('no')
     }
-    .width('100%').padding({ left: 14, right: 14, top: 11, bottom: 11 })
+    .width('100%').padding({ left: 16, right: 16, top: SETTING_ROW_PAD_V, bottom: SETTING_ROW_PAD_V })
     .alignItems(VerticalAlign.Center)
     .accessibilityGroup(true)
     .accessibilityRole(AccessibilityRoleType.BUTTON)
     .accessibilityLevel('yes')
     .accessibilityText(this.title + '，' + this.subtitle)
-    .onClick((): void => { this.onTap(); })
+    .onClick((): void => { HapticService.tap(); this.onTap(); })
   }
 }
 
@@ -55,9 +58,12 @@ struct AboutRow {
  */
 @Component
 export struct AboutView {
+  @StorageLink('interfaceFont') interfaceFont: string = '';
   @Prop versionName: string = '';
   /** 开源许可在设置页是「子页的子页」，回退目标由父组件决定 */
   onOpenLicense: () => void = (): void => {};
+  /** 记忆功能说明也是子页的子页，同样由父组件负责返回 */
+  onOpenGuide: () => void = (): void => {};
 
   private toast(message: string): void {
     this.getUIContext().getPromptAction().showToast({ message: message, duration: 2000 });
@@ -81,7 +87,7 @@ export struct AboutView {
   }
 
   build() {
-    Column({ space: 12 }) {
+    Column({ space: SETTING_CARD_GAP }) {
       // 品牌头：图标 + 名称 + 一句话定位 + 版本胶囊
       Column({ space: 0 }) {
         Image($r('app.media.ic_robot_hero'))
@@ -116,6 +122,14 @@ export struct AboutView {
 
       Column({ space: 0 }) {
         AboutRow({
+          icon: 'list', title: '记忆是怎么工作的', subtitle: '来源、总结与注入顺序',
+          onTap: (): void => { this.onOpenGuide(); }
+        })
+        Column() {
+          Divider().color('#EBEFEC').strokeWidth(0.5)
+        }
+        .width('100%').padding({ left: 14, right: 14 })
+        AboutRow({
           icon: 'note', title: '开源许可', subtitle: '第三方代码与 MIT 许可证全文',
           onTap: (): void => { this.onOpenLicense(); }
         })
@@ -128,7 +142,7 @@ export struct AboutView {
           onTap: (): void => { this.openRepo(); }
         })
       }
-      .width('100%').padding({ top: 6, bottom: 6 })
+      .width('100%').padding({ top: SETTING_CARD_PAD_V, bottom: SETTING_CARD_PAD_V })
       .backgroundColor('#FFFFFF').borderRadius(16)
       .shadow({ radius: 16, color: '#0A000000', offsetY: 4 })
 

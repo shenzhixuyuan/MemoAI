@@ -21,9 +21,9 @@ HarmonyOS API 26 原生 APP「记忆伙伴」：大模型文字/语音聊天 + �
 - DevEco Studio 26 装在 `D:/Dev _Environment/DevEco_Studio/DevEco Studio`（**路径含空格**）。
 - 编译（工程根，Git Bash）：
   `export DEVECO_SDK_HOME="D:/Dev _Environment/DevEco_Studio/DevEco Studio/sdk"; export PATH="/d/Dev _Environment/DevEco_Studio/DevEco Studio/jbr/bin:$PATH"; node "D:/Dev _Environment/DevEco_Studio/DevEco Studio/tools/hvigor/bin/hvigorw.js" assembleHap --mode module -p product=default -p module=entry@default --no-daemon`
-- 交付（默认）：`python tools/verify_ui.py` —— 自动签名 + 安装 + force-stop/冷启，**不测试**（复用 HoKit p12/cer/p7b，`keyAlias hokit` / `hokit9527` / `SHA256withECDSA`）。
+- 交付（默认）：`python tools/verify_ui.py` —— 自动签名 + 安装 + force-stop/冷启，**不测试**（复用 HoKit p12/cer/p7b，`keyAlias hokit` / `SHA256withECDSA`；密钥库密码取自环境变量 `MEMOAI_SIGN_PWD` 或本地文件 `tools/.sign.env`，**不写进源码**）。
 - 需要回归时才用：`python tools/verify_ui.py --test`（装完再跑自检），或单独 `python tools/selfcheck.py`。
-- 设备：`192.168.0.105:40425`（无线调试，会频繁掉线，**每条 hdc 命令前先 `hdc tconn <ip:port>`**）。报告 `selfcheck/report.md`，截图 `selfcheck/screen_*.jpeg`。
+- 设备：`192.168.0.105:40425`（无线调试，会频繁掉线，**每条 hdc 命令前先 `hdc tconn <ip:port>`**）。报告 `selfcheck/report.md`、截图 `selfcheck/screen_*.jpeg`（**均为本地调试产物，已在 .gitignore 中忽略，不入库**）。
 - 环境三坑已解决：`hvigor-config.json5` dependencies 留空、`DEVECO_SDK_HOME`、`jbr/bin` 入 PATH。
 
 ## 4. 代码地图

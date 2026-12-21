@@ -27,10 +27,38 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 DEV = r"D:/Dev _Environment/DevEco_Studio/DevEco Studio"
 JAVA = DEV + "/jbr/bin/java.exe"
 HDC = DEV + "/sdk/default/openharmony/toolchains/hdc.exe"
-SIGN_JAR = r"D:/Software/HOKit/resources/assets/tools/sign/libs/hap-sign-tool.jar"
-CERT_DIR = r"C:/Users/Kuibaba/AppData/Local/ho-kit/sign"
-P12 = r"D:/Software/HOKit/resources/assets/tools/sign/store/ho-kit.p12"
+HOKIT = os.environ.get('MEMOAI_HOKIT_HOME', r"D:/Software/HOKit").replace('\\', '/')
+SIGN_JAR = HOKIT + '/resources/assets/tools/sign/libs/hap-sign-tool.jar'
+CERT_DIR = os.environ.get(
+    'MEMOAI_CERT_DIR',
+    os.path.join(os.environ.get('LOCALAPPDATA', ''), 'ho-kit', 'sign')
+).replace('\\', '/')
+P12 = HOKIT + '/resources/assets/tools/sign/store/ho-kit.p12'
+KEY_ALIAS = os.environ.get('MEMOAI_KEY_ALIAS', 'hokit')
 BUNDLE = 'com.workbuddy.memorymate'
+# 用户手机的无线调试地址。IP 已在路由器里锁死（DHCP 绑定），不会变；
+# 端口每重开一次无线调试就换一个，所以只当兜底：连不上就是端口变了，去问用户，不要猜。
+DEVICE_IP = '192.168.0.108'
+DEVICE_PORT = '35751'
+DEVICE_FALLBACK = DEVICE_IP + ':' + DEVICE_PORT
+
+
+def load_sign_pwd():
+    """密钥库密码只从环境变量或 tools/.sign.env 读取，不写进源码（仓库公开）。"""
+    pwd = os.environ.get('MEMOAI_SIGN_PWD', '').strip()
+    if pwd:
+        return pwd
+    env_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.sign.env')
+    if os.path.exists(env_file):
+        with open(env_file, encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith('#') or '=' not in line:
+                    continue
+                key, value = line.split('=', 1)
+                if key.strip() in ('MEMOAI_SIGN_PWD', 'SIGN_PWD'):
+                    return value.strip()
+    return ''
 
 UNSIGNED = os.path.join(ROOT, 'entry/build/default/outputs/default/entry-default-unsigned.hap')
 SIGNED = os.path.join(ROOT, 'entry/build/default/outputs/default/entry-default-signed.hap')
@@ -58,6 +86,11 @@ def ensure_device():
     """无线调试会掉线：安装前先 tconn，目标为空时重新探测一次"""
     global TARGET
     if not TARGET:
+        TARGET = pick_target()
+    if not TARGET:
+        # 兜底连一次锁死的 IP + 上次的端口。端口失效时这里会失败、探测仍为空，
+        # 后面自然会报「找不到设备」—— 那就该去问用户要新端口了。
+        subprocess.run([HDC, 'tconn', DEVICE_FALLBACK], capture_output=True)
         TARGET = pick_target()
     if TARGET and ':' in TARGET:
         subprocess.run([HDC, 'tconn', TARGET], capture_output=True)
@@ -102,12 +135,18 @@ def main():
         print('cer=%s p7b=%s p12=%s jar=%s' % (cer, p7b, P12, SIGN_JAR))
         return 2
 
+    sign_pwd = load_sign_pwd()
+    if not sign_pwd:
+        print('缺少签名密钥库密码：设置环境变量 MEMOAI_SIGN_PWD，')
+        print('或写入 tools/.sign.env（形如 MEMOAI_SIGN_PWD=xxxx，该文件已被 gitignore）。')
+        return 2
+
     print('=== 1/3 自动签名（复用 HoKit 调试材料）===')
     rc, out = run([
         JAVA, '-jar', SIGN_JAR, 'sign-app',
-        '-keyAlias', 'hokit',
-        '-keyPwd', 'hokit9527',
-        '-keystorePwd', 'hokit9527',
+        '-keyAlias', KEY_ALIAS,
+        '-keyPwd', sign_pwd,
+        '-keystorePwd', sign_pwd,
         '-signCode', '1',
         '-signAlg', 'SHA256withECDSA',
         '-mode', 'localSign',
@@ -124,6 +163,11 @@ def main():
     print('=== 2/3 安装到真机（相对路径，hdc 不接受绝对路径）===')
     ensure_device()
     rc, out = run([HDC, 'app', 'install', '-r', REL_SIGNED])
+    if 'successfully' not in out.lower():
+        # 版本号被要求改回旧值时会撞上 9568263「install version downgrade」：
+        # 加 -d 允许降级覆盖（不清数据），否则只能卸载重装、用户数据全丢。
+        if 'downgrade' in out.lower():
+            rc, out = run([HDC, 'app', 'install', '-r', '-d', REL_SIGNED])
     if 'successfully' not in out.lower():
         # 无线调试常见掉线：重连后再试一次
         ensure_device()

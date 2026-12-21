@@ -1,12 +1,16 @@
 import {
-  AppearanceConfig, AppearanceService, uiFont,
+  AppearanceConfig, AppearanceService,
   FONT_SIZE_MIN, FONT_SIZE_MAX, LINE_HEIGHT_MIN, LINE_HEIGHT_MAX, PARA_MIN, PARA_MAX
 } from '../service/AppearanceService';
-import { OptionRow, SettingsDivider, SettingsSectionTitle } from './SettingsKit';
+import {
+  OptionRow, SettingsDivider, SettingsSectionTitle,
+  SETTING_ROW_PAD_V, SETTING_ROW_MIN_H, SETTING_CARD_PAD_V, SETTING_CARD_GAP } from './SettingsKit';
+import { HapticService } from '../service/HapticService';
 
 /** 现代风格开关：44×26 胶囊 + 18 白点，开启绿底右移（同样必须是组件，builder 不刷新） */
 @Component
 struct SwitchChip {
+  @StorageLink('interfaceFont') interfaceFont: string = '';
   @Prop on: boolean = false;
   onChange: (value: boolean) => void = (): void => {};
 
@@ -23,42 +27,60 @@ struct SwitchChip {
     .backgroundColor(this.on ? '#10B981' : '#E3E7E5')
     .justifyContent(this.on ? FlexAlign.End : FlexAlign.Start)
     .animation({ duration: 180, curve: Curve.EaseOut })
-    .onClick((): void => { this.onChange(!this.on); })
+    .onClick((): void => { HapticService.tap(); this.onChange(!this.on); })
   }
 }
 
 /** 字体行：右侧文案会随导入状态变化，因此也必须是组件 */
 @Component
 struct FontValueRow {
+  @StorageLink('interfaceFont') interfaceFont: string = '';
   @Prop label: string = '';
+  /** 可选副标题：用来交代这档字体到底影响哪些文字，避免「换了没反应」的预期落差 */
+  @Prop subtitle: string = '';
   @Prop familyName: string = '';
   @Prop kind: string = 'body';
+  /** 字号缩放系数由父组件按当前正文字号算好传进来。
+   *  不能在子组件里直接调 uiFont()：子组件的 @Prop 没变化时不会重建，
+   *  内部的 uiFont() 也就不会重新执行 —— 这正是「调正文字号只有部分文字变大」的原因。 */
+  @Prop textScale: number = 1;
   onImport: (kind: string) => void = (): void => {};
   onReset: (kind: string) => void = (): void => {};
 
+  private f(n: number): number {
+    return Math.round(n * this.textScale);
+  }
+
   build() {
     Row({ space: 4 }) {
-      Text(this.label).fontSize(uiFont(14)).fontColor('#232323').flexShrink(0)
-      Blank()
+      Column({ space: 3 }) {
+        Text(this.label).fontSize(this.f(14)).fontColor('#232323').fontFamily(this.interfaceFont)
+        if (this.subtitle.length > 0) {
+          Text(this.subtitle)
+            .fontSize(this.f(11)).fontColor('#8C8C8C').lineHeight(this.f(16))
+            .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
+      }
+      .alignItems(HorizontalAlign.Start).layoutWeight(1)
       if (this.familyName.length > 0) {
         Row() {
-          Text('恢复').fontSize(uiFont(12)).fontColor('#8C8C8C')
+          Text('恢复').fontSize(this.f(12)).fontColor('#8C8C8C')
         }
-        .height(44).constraintSize({ minWidth: 44 }).padding({ left: 6, right: 6 })
+        .height(36).constraintSize({ minWidth: 44 }).padding({ left: 6, right: 6 })
         .justifyContent(FlexAlign.Center)
-        .onClick((): void => { this.onReset(this.kind); })
+        .onClick((): void => { HapticService.tap(); this.onReset(this.kind); })
       }
       Row() {
         Text(this.familyName.length > 0 ? '更换' : (this.kind === 'body' ? '系统' : '跟随系统'))
-          .fontSize(uiFont(12)).fontColor('#059669')
+          .fontSize(this.f(12)).fontColor('#059669').fontFamily(this.interfaceFont)
       }
-      .height(44).constraintSize({ minWidth: 56 }).padding({ left: 6, right: 6 })
+      .height(36).constraintSize({ minWidth: 56 }).padding({ left: 6, right: 6 })
       .justifyContent(FlexAlign.Center)
-      .onClick((): void => { this.onImport(this.kind); })
-      Text('›').fontSize(uiFont(18)).fontColor('#C9C9C9').width(12).textAlign(TextAlign.Center)
+      .onClick((): void => { HapticService.tap(); this.onImport(this.kind); })
+      Text('›').fontSize(this.f(18)).fontColor('#C9C9C9').width(12).textAlign(TextAlign.Center)
     }
-    .width('100%').constraintSize({ minHeight: 48 })
-    .padding({ left: 16, right: 16, top: 2, bottom: 2 })
+    .width('100%').constraintSize({ minHeight: SETTING_ROW_MIN_H })
+    .padding({ left: 16, right: 16, top: SETTING_ROW_PAD_V, bottom: SETTING_ROW_PAD_V })
     .alignItems(VerticalAlign.Center)
   }
 }
@@ -67,14 +89,17 @@ struct FontValueRow {
  *  到达边界时 canMinus/canPlus 变化不会重刷子树，按钮就不会变灰。 */
 @Component
 struct StepperKey {
+  @StorageLink('interfaceFont') interfaceFont: string = '';
   // 属性名不能叫 enabled：与 CustomComponent 基类的 enabled() 冲突（10505001）
   @Prop sign: string = '-';
   @Prop active: boolean = true;
+  @Prop textScale: number = 1;
   onTap: () => void = (): void => {};
 
   build() {
     Row() {
-      Text(this.sign).fontSize(19).fontColor(this.active ? '#2E5F43' : '#CFCFCF')
+      Text(this.sign).fontSize(Math.round(19 * this.textScale))
+        .fontColor(this.active ? '#2E5F43' : '#CFCFCF')
     }
     .width(34).height(28).justifyContent(FlexAlign.Center)
     .borderRadius(8)
@@ -96,31 +121,37 @@ struct StepperKey {
  */
 @Component
 struct StepperRow {
+  @StorageLink('interfaceFont') interfaceFont: string = '';
   @Prop label: string = '';
   @Prop value: string = '';
   @Prop unit: string = '';
   @Prop canMinus: boolean = true;
   @Prop canPlus: boolean = true;
+  @Prop textScale: number = 1;
   onMinus: () => void = (): void => {};
   onPlus: () => void = (): void => {};
 
+  private f(n: number): number {
+    return Math.round(n * this.textScale);
+  }
+
   build() {
     Row({ space: 8 }) {
-      Text(this.label).fontSize(uiFont(14)).fontColor('#232323').layoutWeight(1).maxLines(1)
+      Text(this.label).fontSize(this.f(14)).fontColor('#232323').fontFamily(this.interfaceFont).layoutWeight(1).maxLines(1)
 
       // 外框：与 SegmentedControl 同一套卡片式外壳
       Row({ space: 2 }) {
         StepperKey({
-          sign: '-', active: this.canMinus,
+          sign: '-', active: this.canMinus, textScale: this.textScale,
           onTap: (): void => { this.onMinus(); }
         })
 
         Row({ space: 1 }) {
           Text(this.value)
-            .fontSize(uiFont(15)).fontWeight(FontWeight.Medium).fontColor('#232323')
+            .fontSize(this.f(15)).fontWeight(FontWeight.Medium).fontColor('#232323').fontFamily(this.interfaceFont)
             .textAlign(TextAlign.Center)
           if (this.unit.length > 0) {
-            Text(this.unit).fontSize(uiFont(10)).fontColor('#9A9A9A')
+            Text(this.unit).fontSize(this.f(10)).fontColor('#9A9A9A')
           }
         }
         .constraintSize({ minWidth: 56 })
@@ -129,7 +160,7 @@ struct StepperRow {
         .alignItems(VerticalAlign.Center)
 
         StepperKey({
-          sign: '+', active: this.canPlus,
+          sign: '+', active: this.canPlus, textScale: this.textScale,
           onTap: (): void => { this.onPlus(); }
         })
       }
@@ -141,8 +172,8 @@ struct StepperRow {
       .borderRadius(10)
       .border({ width: 1, color: '#E5E5E5' })
     }
-    .width('100%').constraintSize({ minHeight: 46 })
-    .padding({ left: 16, right: 16, top: 5, bottom: 5 })
+    .width('100%').constraintSize({ minHeight: SETTING_ROW_MIN_H })
+    .padding({ left: 16, right: 16, top: SETTING_ROW_PAD_V, bottom: SETTING_ROW_PAD_V })
     .alignItems(VerticalAlign.Center)
   }
 }
@@ -150,23 +181,29 @@ struct StepperRow {
 /** 开关行：左侧两行文字自适应剩余宽度，开关垂直居中 */
 @Component
 struct SwitchRow {
+  @StorageLink('interfaceFont') interfaceFont: string = '';
   @Prop label: string = '';
   @Prop subtitle: string = '';
   @Prop on: boolean = false;
+  @Prop textScale: number = 1;
   onChange: (value: boolean) => void = (): void => {};
+
+  private f(n: number): number {
+    return Math.round(n * this.textScale);
+  }
 
   build() {
     Row({ space: 12 }) {
       Column({ space: 3 }) {
-        Text(this.label).fontSize(uiFont(14)).fontColor('#232323').lineHeight(uiFont(20))
-        Text(this.subtitle).fontSize(uiFont(11)).fontColor('#9A9A9A').lineHeight(uiFont(16))
+        Text(this.label).fontSize(this.f(14)).fontColor('#232323').fontFamily(this.interfaceFont).lineHeight(this.f(20))
+        Text(this.subtitle).fontSize(this.f(11)).fontColor('#9A9A9A').lineHeight(this.f(16))
       }
       .layoutWeight(1).alignItems(HorizontalAlign.Start)
 
       SwitchChip({ on: this.on, onChange: this.onChange })
     }
-    .width('100%').constraintSize({ minHeight: 54 })
-    .padding({ left: 16, right: 16, top: 8, bottom: 10 })
+    .width('100%').constraintSize({ minHeight: SETTING_ROW_MIN_H })
+    .padding({ left: 16, right: 16, top: SETTING_ROW_PAD_V, bottom: SETTING_ROW_PAD_V })
     .alignItems(VerticalAlign.Center)
   }
 }
@@ -189,9 +226,10 @@ struct SwitchRow {
  */
 @Component
 export struct AppearanceSettingsView {
+  @StorageLink('interfaceFont') interfaceFont: string = '';
   @State config: AppearanceConfig = {
     displayMode: 'system', interfaceFont: '', listView: 'card', immersiveStatus: false,
-    bodyFont: '', bodyFontSize: 17, lineHeight: 1.6, paragraphSpacing: 10, bodyWidth: 75
+    bodyFont: '', bodyFace: 'system', bodyFontSize: 17, lineHeight: 1.6, paragraphSpacing: 10, bodyWidth: 75
   };
 
   aboutToAppear(): void {
@@ -209,6 +247,7 @@ export struct AppearanceSettingsView {
       listView: c.listView,
       immersiveStatus: c.immersiveStatus,
       bodyFont: c.bodyFont,
+      bodyFace: c.bodyFace,
       bodyFontSize: c.bodyFontSize,
       lineHeight: c.lineHeight,
       paragraphSpacing: c.paragraphSpacing,
@@ -231,6 +270,21 @@ export struct AppearanceSettingsView {
   private async setListView(mode: string): Promise<void> {
     const next: AppearanceConfig = this.clone();
     next.listView = mode;
+    this.config = next;
+    await this.persist();
+  }
+
+  /**
+   * 正文字体（界面文案「默认 / 原生」）：system 系统黑体 / thin 原生（HarmonyOS Sans SC）。
+   * 只影响正文（气泡、便签、记忆、AI 回复），界面标题与列表项不受影响 ——
+   * 那些是「界面字体」管辖，两套刻意分开。
+   *
+   * 2026-12-12 去掉「宋体」档：真机上它只在便签生效、对话页气泡不跟，
+   * 属于改了看不见的类型，按用户要求不再暴露。
+   */
+  private async setBodyFace(face: string): Promise<void> {
+    const next: AppearanceConfig = this.clone();
+    next.bodyFace = face;
     this.config = next;
     await this.persist();
   }
@@ -310,21 +364,16 @@ export struct AppearanceSettingsView {
     await this.persist();
   }
 
-  /** 分组标题：放在白卡内部，不飘在卡片外 */
-  @Builder
-  sectionTitle(title: string) {
-    Row({ space: 8 }) {
-      Column().width(3).height(15).backgroundColor('#10B981').borderRadius(2)
-      Text(title).fontSize(uiFont(13)).fontWeight(FontWeight.Medium).fontColor('#232323')
-    }
-    .width('100%').padding({ left: 16, right: 16, top: 12, bottom: 4 })
-    .alignItems(VerticalAlign.Center)
+  /**
+   * 当前字号对应的缩放系数：直接由 config 现算，不等 persist() 里模块级 uiScale 更新。
+   * 否则点一次 ± 会先按旧比例渲染一帧，视觉上是"点了没反应、再点才变"。
+   */
+  private scaleNow(): number {
+    return AppearanceService.scaleOf(this.config.bodyFontSize);
   }
 
-  /** 行间极细分割线（0.5vp 浅灰） */
-  @Builder
-  sep() {
-    Divider().color('#F0F0F0').strokeWidth(0.5).margin({ left: 16, right: 16 })
+  private f(n: number): number {
+    return Math.round(n * this.scaleNow());
   }
 
   build() {
@@ -332,42 +381,72 @@ export struct AppearanceSettingsView {
     // 这里不再嵌套 Scroll、不再自带背景色和左右 padding。
     Column() {
       Column() {
-        SettingsSectionTitle({ title: '界面', accent: true })
+        SettingsSectionTitle({ title: '界面', accent: true, textScale: this.scaleNow() })
             OptionRow({
-              label: '显示模式', labelSize: uiFont(14), options: ['system', 'light', 'dark'],
+              label: '显示模式', labelSize: this.f(14), textScale: this.scaleNow(), options: ['system', 'light', 'dark'],
               labels: ['跟随系统', '浅色', '深色'], selected: this.config.displayMode,
               onSelect: (v: string): void => { this.setDisplayMode(v); }
             })
             SettingsDivider()
             FontValueRow({
-              label: '界面字体', familyName: this.config.interfaceFont, kind: 'interface',
+              label: '界面字体', subtitle: '标题、列表、按钮与正文统一跟随；灰色小字保持系统字体',
+              familyName: this.config.interfaceFont, kind: 'interface',
+              textScale: this.scaleNow(),
               onImport: (kind: string): void => { this.importFont(kind as 'interface' | 'body'); },
               onReset: (kind: string): void => { this.resetFont(kind as 'interface' | 'body'); }
             })
             SettingsDivider()
             OptionRow({
-              label: '列表视图', labelSize: uiFont(14), options: ['card', 'compact'],
+              label: '列表视图', labelSize: this.f(14), textScale: this.scaleNow(), options: ['card', 'compact'],
               labels: ['卡片', '紧凑列表'], selected: this.config.listView,
               onSelect: (v: string): void => { this.setListView(v); }
             })
             SettingsDivider()
             SwitchRow({
               label: '沉浸式状态栏', subtitle: '隐藏系统状态栏，让页面内容延伸到屏幕顶部',
+              textScale: this.scaleNow(),
               on: this.config.immersiveStatus,
               onChange: (v: boolean): void => { this.setImmersive(v); }
             })
 
-            Divider().color('#F0F2F1').strokeWidth(0.5).margin({ left: 16, right: 16, top: 10, bottom: 6 })
+          }
+          .width('100%')
+          .padding({ top: SETTING_CARD_PAD_V, bottom: SETTING_CARD_PAD_V })
+          .backgroundColor('#FFFFFF').borderRadius(16)
+          .shadow({ radius: 16, color: '#0A000000', offsetY: 4 })
 
-            SettingsSectionTitle({ title: '对话排版', accent: true })
+          /**
+           * 对话排版单独一张卡。
+           *
+           * 原来它和「界面」挤在同一张卡里，只隔一条细线 —— 但两组调的完全是两件事：
+           * 上面改的是应用界面本身（显示模式、界面字体、列表形态），
+           * 下面改的是气泡里的正文（正文字体、字号、行距、段间距）。
+           * 拆开之后，一屏之内就能看出这是两套设置。
+           */
+          Column() {
+            SettingsSectionTitle({ title: '对话排版', accent: true, textScale: this.scaleNow() })
+            OptionRow({
+              label: '正文字体', labelSize: this.f(14), textScale: this.scaleNow(),
+              options: ['system', 'thin'],
+              labels: ['默认', '原生'],
+              selected: this.config.bodyFace,
+              onSelect: (v: string): void => { this.setBodyFace(v); }
+            })
+            // 交代作用范围：这一档只管正文，「界面字体 / 全局字体」管的是另一套，避免换来换去找不到变化
+            Text('只调整对话页、便签、记忆的字体显示效果。')
+              .fontSize(this.f(11)).fontColor('#8C8C8C').lineHeight(this.f(16))
+              .width('100%').padding({ left: 16, right: 16, bottom: SETTING_ROW_PAD_V })
+            SettingsDivider()
             FontValueRow({
-              label: '正文字体', familyName: this.config.bodyFont, kind: 'body',
+              label: '全局字体', familyName: this.config.bodyFont, kind: 'body',
+              textScale: this.scaleNow(),
               onImport: (kind: string): void => { this.importFont(kind as 'interface' | 'body'); },
               onReset: (kind: string): void => { this.resetFont(kind as 'interface' | 'body'); }
             })
             SettingsDivider()
             StepperRow({
               label: '正文字号', value: String(this.config.bodyFontSize), unit: 'fp',
+              textScale: this.scaleNow(),
               canMinus: this.config.bodyFontSize > FONT_SIZE_MIN,
               canPlus: this.config.bodyFontSize < FONT_SIZE_MAX,
               onMinus: (): void => { this.stepFontSize(-1); },
@@ -376,6 +455,7 @@ export struct AppearanceSettingsView {
             SettingsDivider()
             StepperRow({
               label: '行距', value: this.config.lineHeight.toFixed(1), unit: '倍',
+              textScale: this.scaleNow(),
               canMinus: this.config.lineHeight > LINE_HEIGHT_MIN + 0.001,
               canPlus: this.config.lineHeight < LINE_HEIGHT_MAX - 0.001,
               onMinus: (): void => { this.stepLineHeight(-0.1); },
@@ -384,24 +464,18 @@ export struct AppearanceSettingsView {
             SettingsDivider()
             StepperRow({
               label: '段间距', value: String(this.config.paragraphSpacing), unit: 'vp',
+              textScale: this.scaleNow(),
               canMinus: this.config.paragraphSpacing > PARA_MIN,
               canPlus: this.config.paragraphSpacing < PARA_MAX,
               onMinus: (): void => { this.stepParagraph(-2); },
               onPlus: (): void => { this.stepParagraph(2); }
             })
-          }
-          .width('100%')
-          .padding({ top: 2, bottom: 10 })
-          .backgroundColor('#FFFFFF').borderRadius(16)
-          .shadow({ radius: 16, color: '#0A000000', offsetY: 4 })
-
-          // 页脚说明：左边缘与白卡对齐，字号 12、行高 1.5
-          Text('字号 ' + FONT_SIZE_MIN + '-' + FONT_SIZE_MAX + 'fp，行距 ' + LINE_HEIGHT_MIN.toFixed(1) +
-            '-' + LINE_HEIGHT_MAX.toFixed(1) + ' 倍，段间距 ' + PARA_MIN + '-' + PARA_MAX + 'vp。' +
-            '气泡已固定为贴边满宽（头像在气泡内左侧，不占额外宽度），所以不再提供宽度档位。' +
-            '字号 / 字体 / 行距同时作用于聊天气泡、便签正文和我的记忆，「我的」页界面文字跟随字号缩放。导入的字体仅保存在本机。')
-            .fontSize(uiFont(12)).fontColor('#8C8C8C').lineHeight(uiFont(18))
-            .width('100%').padding({ top: 12 })
+        }
+        .width('100%')
+        .margin({ top: SETTING_CARD_GAP })
+        .padding({ top: SETTING_CARD_PAD_V, bottom: SETTING_CARD_PAD_V })
+        .backgroundColor('#FFFFFF').borderRadius(16)
+        .shadow({ radius: 16, color: '#0A000000', offsetY: 4 })
       }
       .width('100%')
     }

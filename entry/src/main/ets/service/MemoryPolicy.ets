@@ -7,28 +7,40 @@
  * 设计要点：不承诺每次请求恰好低于某个 token 数，只做保守估算与裁剪，
  * 真正的账单以模型返回的 usage 为准。
  */
+/**
+ * 记忆预算配置。
+ *
+ * 只保留真正被读取的字段：之前还有 maxSessionInputTokens / reservedTokens /
+ * maxTurns / maxAgeMinutes 四个，全项目无人引用，改它们不会产生任何效果，
+ * 留在配置里只会误导后来的人（以为调了就有用）。
+ */
 export interface MemoryPolicyConfig {
-  maxSessionInputTokens: number;
-  reservedTokens: number;
+  /** 自动段（事实/关键词/摘要/最近对话/检索）共享的估算 token 预算 */
   maxMemoryTokens: number;
+  /** 抽取式摘要的 token 预算 */
   summaryTokens: number;
+  /** 旧对话按需检索的 token 预算 */
   retrievalTokens: number;
-  maxTurns: number;
-  maxAgeMinutes: number;
+  /** 「最近对话」原样带几条 */
   recentMessages: number;
+  /** 检索最多返回几条 */
   maxSearchResults: number;
 }
 
+/**
+ * 1.16 起预算收紧（用户要求「必须把上下文压下来」）。
+ *
+ * 旧值 2200 / 600 / 700 / 8 / 4 下，一轮对话的记忆段加上主动记忆动辄 3000+ token；
+ * 现在常驻画像单独限 8 条 / 1200 token，其余各段共享 1000 —— 正常情况下整段 ≈ 1200~1600。
+ *
+ * 这些数字是「上限」不是「配额」：没有命中就一条都不占，别为了填满去凑。
+ */
 export const DEFAULT_MEMORY_POLICY: MemoryPolicyConfig = {
-  maxSessionInputTokens: 12000,
-  reservedTokens: 3000,
-  maxMemoryTokens: 2200,
-  summaryTokens: 600,
-  retrievalTokens: 700,
-  maxTurns: 24,
-  maxAgeMinutes: 90,
-  recentMessages: 8,
-  maxSearchResults: 4
+  maxMemoryTokens: 1000,
+  summaryTokens: 350,
+  retrievalTokens: 350,
+  recentMessages: 6,
+  maxSearchResults: 3
 };
 
 /** 检索命中事件（带来源 id 与时间，用于溯源裁剪） */

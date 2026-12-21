@@ -54,6 +54,104 @@ export class ModelCapability {
   }
 
   /**
+   * 已知「只能吃纯文本」的模型族。优先于视觉白名单判断：
+   * DeepSeek 全系（截至 2026 的 API）都不接受 image_url，
+   * 中转站常把模型名改成 deepseek-chat 转给别的后端，这种就没法猜，交给人工覆盖。
+   */
+  private static readonly TEXT_ONLY_PREFIX: string[] = [
+    'deepseek', 'deep-seek', 'o1-mini', 'o1-preview', 'o3-mini',
+    'codellama', 'llama-2', 'llama-3-8b', 'mistral-7b', 'qwen-turbo', 'qwen-plus',
+    'ernie-3.5', 'ernie-speed', 'glm-4-9b', 'glm-4-flash', 'spark'
+  ];
+
+  /** 已知支持图片输入的模型族（前缀匹配） */
+  private static readonly VISION_PREFIX: string[] = [
+    'gpt-4o', 'gpt-4.1', 'gpt-4-turbo', 'gpt-4-vision', 'gpt-4.5', 'gpt-5', 'chatgpt-4o',
+    'o1', 'o3', 'o4',
+    'claude-3', 'claude-4', 'claude-sonnet', 'claude-opus', 'claude-haiku',
+    'qwen-vl', 'qwen2-vl', 'qwen2.5-vl', 'qwen3-vl', 'qvq',
+    'glm-4v', 'glm-4.1v', 'glm-4.5v',
+    'gemini',
+    'llava', 'internvl', 'pixtral', 'moondream', 'minicpm-v',
+    'step-1v', 'step-1o',
+    'yi-vl', 'yi-vision',
+    'doubao-vision', 'doubao-1.5-vision', 'doubao-seed',
+    'kimi-vl', 'kimi-latest-vision',
+    'grok-2-vision', 'grok-3-vision', 'grok-4',
+    'ernie-4.5-vl', 'ernie-4.0-turbo-vl'
+  ];
+
+  /** 已知支持音频输入的模型族 */
+  private static readonly AUDIO_PREFIX: string[] = [
+    'gpt-4o-audio', 'gpt-4o-mini-audio', 'gpt-4o-realtime',
+    'qwen-audio', 'qwen2-audio',
+    'glm-4-voice', 'step-audio', 'gemini-2.0-flash'
+  ];
+
+  private static startsWithAny(name: string, prefixes: string[]): boolean {
+    for (const p of prefixes) {
+      if (name.indexOf(p) === 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * 这个模型能不能看图（OpenAI 的 image_url 内容块）。
+   *
+   * 医学式保守：命中纯文本黑名单直接 false（DeepSeek 全系在这里），
+   * 命中视觉白名单才 true，其余一律 false —— 猜错成「支持」会让用户发出去就 400，
+   * 猜错成「不支持」只是少一个入口，用户可以在服务商设置里手动打开。
+   */
+  static supportsVision(model: string): boolean {
+    const name: string = ModelCapability.baseName(model);
+    if (name.length === 0) {
+      return false;
+    }
+    /**
+     * deepseek-chat 实测可用（2026-12-05 真机：发一张人像，回复准确描述了
+     * 头发、白衬衫、红色窗框、玻璃窗外水景与逆光，不是编的）。
+     * 所以它必须排在下面的纯文本黑名单之前 —— 黑名单是按「DeepSeek 全系不支持视觉」
+     * 这条旧认知写的，实测推翻了它。deepseek-reasoner / v4 没验过，仍按保守处理。
+     */
+    if (name.indexOf('deepseek-chat') === 0) {
+      return true;
+    }
+    if (ModelCapability.startsWithAny(name, ModelCapability.TEXT_ONLY_PREFIX)) {
+      return false;
+    }
+    if (name.indexOf('mini') >= 0 && name.indexOf('o1') === 0) {
+      return false; // o1-mini 没有视觉
+    }
+    return ModelCapability.startsWithAny(name, ModelCapability.VISION_PREFIX);
+  }
+
+  /** 这个模型能不能听音频（OpenAI 的 input_audio 内容块） */
+  static supportsAudio(model: string): boolean {
+    const name: string = ModelCapability.baseName(model);
+    if (name.length === 0) {
+      return false;
+    }
+    if (ModelCapability.startsWithAny(name, ModelCapability.TEXT_ONLY_PREFIX)) {
+      return false;
+    }
+    return ModelCapability.startsWithAny(name, ModelCapability.AUDIO_PREFIX);
+  }
+
+  /**
+   * 给 + 菜单用的一句话说明。返回空串表示「不支持」且不需要额外解释。
+   * 文案要短，它会被塞进 2 行以内的 toast / 置灰提示。
+   */
+  static visionBlockReason(model: string): string {
+    const name: string = model.trim().length > 0 ? model.trim() : '当前模型';
+    if (ModelCapability.supportsVision(model)) {
+      return '';
+    }
+    return name + ' 只接受文字，看不了图片。可到「我的 → 服务商管理」开启图片支持，或换一个多模态模型。';
+  }
+
+  /**
    * 这个模型认不认 reasoning_effort（推理强度）。
    * 只有「思考型 / 推理型」才有意义：
    *  - DeepSeek 思考模式（deepseek-flash / v4 / reasoner）：OpenAI 格式支持 reasoning_effort = low|high|max；

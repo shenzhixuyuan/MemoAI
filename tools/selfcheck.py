@@ -31,6 +31,10 @@ import hashlib
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 HDC = r"D:/Dev _Environment/DevEco_Studio/DevEco Studio/sdk/default/openharmony/toolchains/hdc.exe"
 BUNDLE = 'com.workbuddy.memorymate'
+# 用户手机无线调试：IP 已锁死不变，端口每重开一次会换。连不上就该问用户要端口，不要猜。
+DEVICE_IP = '192.168.0.108'
+DEVICE_PORT = '35751'
+DEVICE_FALLBACK = DEVICE_IP + ':' + DEVICE_PORT
 MIN_PX = 149          # 44vp @ 1vp≈3.386px；小于此值视为热区不足
 SEVERE_PX = 120       # 明显过小，必改
 OUT = os.path.join(ROOT, 'selfcheck')
@@ -55,12 +59,16 @@ def pick_target():
     env = os.environ.get('HDC_TARGET', '')
     if env:
         return env
-    r = subprocess.run([HDC, 'list', 'targets'], capture_output=True)
-    out = ((r.stdout or b'') + (r.stderr or b'')).decode('utf-8', errors='replace')
-    for line in out.splitlines():
-        s = line.strip()
-        if s and '[Empty]' not in s and not s.startswith('hdc'):
-            return s
+    for _ in range(2):
+        r = subprocess.run([HDC, 'list', 'targets'], capture_output=True)
+        out = ((r.stdout or b'') + (r.stderr or b'')).decode('utf-8', errors='replace')
+        for line in out.splitlines():
+            s = line.strip()
+            if s and '[Empty]' not in s and not s.startswith('hdc'):
+                return s
+        # 一次都没探到：拿锁死的 IP + 上次端口兜底连一次，再探。
+        # 端口变了就连不上，返回空串由调用方报错 —— 端口该问用户，不要猜。
+        subprocess.run([HDC, 'tconn', DEVICE_FALLBACK], capture_output=True)
     return ''
 
 

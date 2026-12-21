@@ -28,6 +28,18 @@ export const WIDTH_MAX: number = 85;
 export const FONT_BASE: number = 17;
 
 /**
+ * 一级页面大标题基准字号。
+ * 对话（顶部昵称）/ 便签（分类名）/ 我的（「设置」）三个主页面共用一个值 ——
+ * 之前分别是 18 / 20 / 22，同一层级的标题三个尺寸，切 Tab 时肉眼能看出跳动。
+ *
+ * 2026-12-04 回调：22 在真机上（正文字号 21fp 时实渲染约 27fp）横向撑满、字面过重，
+ * 观感很「廉价」；回到 18，同一设置下实渲染约 22fp，和子页标题只差一档。
+ */
+export const TITLE_PAGE: number = 18;
+/** 设置子页标题基准字号（返回箭头右边那行字），比一级标题小一档 */
+export const TITLE_SUB: number = 16;
+
+/**
  * 外观配置：界面 + 对话排版。
  *
  * 2026-11-29 修订：行距 / 段间距 / 正文宽度由「紧凑·舒适·宽松」三档改为具体数值，
@@ -39,6 +51,13 @@ export interface AppearanceConfig {
   listView: string;          // card | compact
   immersiveStatus: boolean;
   bodyFont: string;          // 字体 familyName，'' 表示系统默认
+  /**
+   * 正文字体（界面文案）：'system' 默认（系统黑体，笔画饱满）/ 'thin' 原生（HarmonyOS Sans SC，笔画轻一档）。
+   * 2026-12-12 新增：用户觉得默认黑体正文偏粗，希望能像其他 App 那样细一点。
+   * 曾有一档 'serif'（思源宋体），真机上只在便签生效、对话页气泡不跟，已按用户要求撤掉；
+   * 旧配置里残留的 'serif' 会走不到任何分支，等同 'system'。
+   */
+  bodyFace: string;
   bodyFontSize: number;      // 13 ~ 30（fp）
   lineHeight: number;        // 1.2 ~ 2.4 倍（行高 = 字号 × 倍数）
   paragraphSpacing: number;  // 0 ~ 24（vp，段间距）
@@ -51,11 +70,19 @@ const DEFAULT: AppearanceConfig = {
   listView: 'card',
   immersiveStatus: false,
   bodyFont: '',
+  bodyFace: 'system',
   bodyFontSize: 17,
   lineHeight: 1.6,
   paragraphSpacing: 10,
   bodyWidth: 75
 };
+
+/**
+ * 「原生」档的族名。同一份 /system/fonts/HarmonyOS_Sans_SC.ttf 静态字面：
+ * 真机实测它的笔画只有系统默认字的一半多（同一「好」字 68px 字宽，笔画中位 5px vs 9px），
+ * 和微博/小红书这类 App 的正文观感接近。想「不压眼」就选它。
+ */
+export const FACE_THIN: string = 'HarmonyOS Sans SC';
 
 /**
  * 「我的」设置页的字号缩放系数（模块级，供 uiFont() 读取）。
@@ -88,9 +115,24 @@ export class AppearanceService {
     return AppearanceService.store;
   }
 
+  /** 当前生效的缩放系数（供常驻组件在收到外观变更广播时主动同步） */
+  static currentScale(): number {
+    return uiScale;
+  }
+
   /** 当前设置字号对应的缩放系数（1.0 = 基准 17fp） */
   static scaleOf(fontSize: number): number {
     return clamp(fontSize / FONT_BASE, 0.86, 1.3);
+  }
+
+  /**
+   * 界面标题字号 = 基准 × 当前缩放。
+   * 各页面标题统一从这里取，避免「有的标题跟着字号变、有的不变」。
+   * 传 config 而不是直接读模块级 uiScale：config 是 @State，变了才会触发组件重绘，
+   * 读模块变量在子组件的 @Prop 没变时不会重跑。
+   */
+  static titleSize(c: AppearanceConfig, base: number): number {
+    return Math.round(base * AppearanceService.scaleOf(AppearanceService.bodySize(c)));
   }
 
   /** 保持 uiScale 与最新配置同步 */
@@ -146,8 +188,21 @@ export class AppearanceService {
   }
 
   /** 正文字体族：未导入自定义字体时用系统默认 */
+  /**
+   * 正文用哪套字体。
+   * 「正文字体」选了「原生」时优先用它；
+   * 否则「全局字体」里导入的自定义字体；没单独设置时跟随「界面字体」，最后才回系统默认。
+   * 这样只换一个字体设置，全站（标题 + 列表 + 正文）都是同一套字，
+   * 不会出现「换了字体只有标题变、正文还是旧字」的割裂感。
+   */
   static bodyFamily(c: AppearanceConfig): string {
-    return c.bodyFont.length > 0 ? c.bodyFont : 'HarmonyOS Sans SC';
+    if (c.bodyFace === 'thin') {
+      return FACE_THIN;
+    }
+    if (c.bodyFont.length > 0) {
+      return c.bodyFont;
+    }
+    return c.interfaceFont;
   }
 
   static async get(): Promise<AppearanceConfig> {
@@ -184,6 +239,7 @@ export class AppearanceService {
       listView: await s.get('listView', DEFAULT.listView) as string,
       immersiveStatus: await s.get('immersiveStatus', DEFAULT.immersiveStatus) as boolean,
       bodyFont: await s.get('bodyFont', DEFAULT.bodyFont) as string,
+      bodyFace: await s.get('bodyFace', DEFAULT.bodyFace) as string,
       bodyFontSize: fontSize,
       lineHeight: AppearanceService.clampLineHeight(lineHeight),
       paragraphSpacing: AppearanceService.clampParagraph(para),
@@ -203,6 +259,7 @@ export class AppearanceService {
     await s.put('listView', config.listView);
     await s.put('immersiveStatus', config.immersiveStatus);
     await s.put('bodyFont', config.bodyFont);
+    await s.put('bodyFace', config.bodyFace);
     await s.put('bodyFontSize', config.bodyFontSize);
     await s.put('lineHeight', config.lineHeight);
     await s.put('paragraphSpacingVp', config.paragraphSpacing);
