@@ -2,11 +2,14 @@ import { common } from '@kit.AbilityKit';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { ChatMessage, MemoryItem, Provider } from '../model/MemoryModel';
 import { ChatDao } from '../data/ChatDao';
+import { CHAT_LOCAL_MARK } from '../data/MemoryDb';
 import { ProviderDao } from '../data/ProviderDao';
-import { MemoryService, MemoryCommandKind, ContextBuildResult } from '../service/MemoryService';
+import {
+  MemoryService, MemoryCommandKind, ContextBuildResult, MemoryCommandResult
+} from '../service/MemoryService';
 import { LlmService, StreamController, ChatHistoryItem } from '../service/LlmService';
 import { SpeechService } from '../service/SpeechService';
-import { AppearanceConfig, AppearanceService } from '../service/AppearanceService';
+import { AppearanceConfig, AppearanceService, TITLE_PAGE } from '../service/AppearanceService';
 import { AvatarService } from '../service/AvatarService';
 import { ChatContextService } from '../service/ChatContextService';
 import { LineIcon } from './LineIcon';
@@ -26,8 +29,8 @@ const BUBBLE_AVATAR_GAP: number = 6;
 const BUBBLE_MARGIN: number = 16;
 /** 气泡左右内边距 */
 const BUBBLE_PAD_X: number = 14;
-/** 文字宽度兜底：粗体字比常规字宽一点点，留 6vp 保证没有半个字探出气泡 */
-const TEXT_SLACK: number = 6;
+/** 文字宽度兜底：粗体字比常规字宽一点点，留 2vp 防止半个字探出气泡（留太多气泡会明显比输入框窄） */
+const TEXT_SLACK: number = 2;
 
 /** 对话页：文字优先输入 -> 带记忆上下文的大模型 -> 文字回复 -> 用户按需点播放 */
 @Component
@@ -39,7 +42,11 @@ export struct ChatView {
   @State isThinking: boolean = false;
   @State showMemoryBar: boolean = false;
   @State lastMemories: MemoryItem[] = [];
-  @State playingIndex: number = -1;
+  /**
+   * 正在朗读的那条消息，用「消息 key」而不是列表下标。
+   * 下标在删消息 / 流式回复落库后会整体错位，导致高亮跑到别的气泡上（和长按删错同一个根因）。
+   */
+  @State playingKey: number = -1;
   /**
    * 正在生成的那条回复单独用状态变量承载，不放进 ForEach 列表。
    * 原因：ForEach 只在 key 变化时重建条目，把「先空后长文」的气泡放进列表里，
@@ -55,6 +62,8 @@ export struct ChatView {
   @StorageLink(AppearanceService.VERSION_KEY) @Watch('reloadAppearance') appearanceVersion: number = 0;
   @StorageLink(AvatarService.VERSION_KEY) @Watch('reloadAvatars') avatarVersion: number = 0;
   @StorageLink('interfaceFont') interfaceFont: string = '';
+  /** 整库被恢复（本机或 WebDAV）后自增：内存里的消息列表必须整表重读 */
+  @StorageLink('dataRestored') @Watch('onDataRestored') dataRestored: number = 0;
   @State myAvatar: string = '';
   @State aiAvatar: string = '';
   /** AI 昵称：标题栏居中显示，可在「头像设置」里改（默认「记忆伙伴」） */
@@ -69,7 +78,16 @@ export struct ChatView {
   @State llmReady: boolean = true;
   /** 历史消息是否已从库里读出来：没读完就渲染空态，冷启会先闪一下操作指引再跳出消息 */
   @State historyLoaded: boolean = false;
-  /** 从「我的」页回来时重新确认一次配置状态（Tabs 不会重跑 aboutToAppear） */
+  /**
+   * 切回对话页时重新确认一次配置状态。
+   *
+   * 以前这里监听的是 settingsEnter（进设置页时广播），方向正好反了：
+   * 「进设置 → 改/删 Key → 回对话」这条最常见的路径上，广播发生在改动之前，
+   * 回到对话页没有任何信号，llmReady 就一直是上一次的值 —— 表现为「明明清空了 Key 还显示已配置」。
+   * 现在改成 Index 在切到对话 Tab 时广播 chatEnter，读的是「回到对话」这一刻的真实状态。
+   */
+  @StorageLink('chatEnter') @Watch('refreshReady') chatEnter: number = 0;
+  /** 进设置页也刷一次，改完 Key 还没离开设置页时气泡条不至于落后 */
   @StorageLink('settingsEnter') @Watch('refreshReady') settingsEnter: number = 0;
 
   /** 行距换算成实际行高：字号 × 倍数（1.2~2.4），与便签、记忆正文共用同一套换算 */
@@ -129,13 +147,26 @@ export struct ChatView {
 
   /**
    * 空态用：Key 没配时不要再让用户猜为什么发不出去。
-   * 判断依据必须是「当前启用的服务商」（和 LlmService.resolveActiveConfig 同一条路），
+   *
+   * 判断口径和 LlmService.resolveActiveConfig 完全一致（当前启用的服务商 + 有 Key + 有地址），
    * 不能用 ConfigService 里那套旧的单服务商字段 —— 多服务商之后它是空的，会误报「没配」。
+   * 读库失败一律当「没配」：宁可让用户多点一次「去配置」，也不能在没 Key 时显示「已配置」。
    */
   async refreshReady(): Promise<void> {
-    await this.providerDao.ensureSeed();
-    const provider: Provider | undefined = await this.providerDao.getEnabled();
-    this.llmReady = provider !== undefined && provider.apiKey.trim().length > 0;
+    try {
+      await this.providerDao.ensureSeed();
+      const provider: Provider | undefined = await this.providerDao.getEnabled();
+      const ready: boolean = provider !== undefined &&
+        provider.apiKey.trim().length > 0 &&
+        provider.baseUrl.trim().length > 0;
+      this.llmReady = ready;
+      Logger.info(TAG, '配置状态：' + (ready ? '已配置' : '未配置') +
+        '（服务商=' + (provider !== undefined ? provider.name : '无') +
+        '，key=' + (provider !== undefined && provider.apiKey.trim().length > 0 ? '有' : '空') + '）');
+    } catch (e) {
+      this.llmReady = false;
+      Logger.warn(TAG, '读取配置状态失败，按未配置处理：' + (e as Error).message);
+    }
   }
 
   /** 跳到「我的 → 服务商管理」：先写目标子页，再切 Tab，避免只落到设置首页 */
@@ -163,13 +194,37 @@ export struct ChatView {
   /**
    * 按上下文边界重建 history。
    * 「换个新上下文」之后，边界之前的消息不能再作为上下文发给模型（否则等于没换）。
+   *
+   * 同时挡掉两类消息：本地命令原文（记住… / 查看记忆 / 换个新上下文）和它们的一行回执。
+   * 命令的内容已经变成记忆、并作为「用户画像」拼进 system prompt 了，
+   * 再把原文当 history 发一遍，同一句话就是注两次；用户把记忆删掉之后，
+   * 这条旧命令还会把内容重新"说"给模型听，等于删除不生效。
    */
   private rebuildHistory(): void {
     this.history = [];
+    let skipLocalReply: boolean = false;
     for (const m of this.messages) {
-      if (m.createdAt >= this.contextStart) {
-        this.history.push({ role: m.role, content: m.content } as ChatHistoryItem);
+      if (m.createdAt < this.contextStart) {
+        continue;
       }
+      if (m.usedMemoryIds === CHAT_LOCAL_MARK) {
+        skipLocalReply = m.role === 'user';
+        continue;
+      }
+      if (m.role === 'user') {
+        if (this.memoryService.isLocalCommand(m.content)) {
+          skipLocalReply = true;
+          continue;
+        }
+        skipLocalReply = false;
+        this.history.push({ role: m.role, content: m.content } as ChatHistoryItem);
+        continue;
+      }
+      if (skipLocalReply) {
+        skipLocalReply = false;
+        continue;
+      }
+      this.history.push({ role: m.role, content: m.content } as ChatHistoryItem);
     }
   }
 
@@ -198,13 +253,13 @@ export struct ChatView {
     });
     this.speech.onState = (state: string): void => {
       this.status = state;
-      if (state.length === 0 && this.playingIndex >= 0) {
-        this.playingIndex = -1; // 播报结束
+      if (state.length === 0 && this.playingKey >= 0) {
+        this.playingKey = -1; // 播报结束
       }
     };
     // 音色未下载 / 播报报错：用 Toast 告知，并恢复喇叭状态
     this.speech.onNotice = (text: string): void => {
-      this.playingIndex = -1;
+      this.playingKey = -1;
       this.getUIContext().getPromptAction().showToast({ message: text, duration: 2200 });
     };
     this.speech.onResult = (text: string, isFinal: boolean): void => {
@@ -225,6 +280,28 @@ export struct ChatView {
       setTimeout((): void => {
         this.scroller.scrollTo({ xOffset: 0, yOffset: 99999, animation: false });
       }, 120);
+    });
+  }
+
+  /**
+   * 恢复备份后整库被替换：重读消息、按新边界重建 history。
+   * 不处理的话，界面上还挂着恢复前的对话，用户接着发消息会把旧上下文带回模型 ——
+   * 数据库里已经没有这些消息了，模型却还能"看见"，等于恢复没生效。
+   */
+  onDataRestored(): void {
+    if (this.isThinking || this.isStreaming) {
+      return; // 正在生成时不动，避免把流式气泡冲掉
+    }
+    this.chatDao.listRecent(40).then((list: ChatMessage[]): void => {
+      this.messages = list;
+      ChatContextService.startAt().then((since: number): void => {
+        this.contextStart = since;
+        this.rebuildHistory();
+        this.lastMemories = [];
+        this.showMemoryBar = false;
+        this.isStreaming = false;
+        this.streamText = '';
+      });
     });
   }
 
@@ -254,21 +331,27 @@ export struct ChatView {
     const turn: number = ++this.turnSeq;
 
     this.inputText = '';
+    // 先判一次命令：命令消息只留在界面上做记录，不进 history —— 它的内容会以记忆的形式注进
+    // system prompt，两边都发就是重复注入（详细原因见 rebuildHistory 的注释）。
+    const command: MemoryCommandResult = this.memoryService.parseCommand(content);
+    const isLocal: boolean = command.kind !== MemoryCommandKind.NONE;
     const userMsg: ChatMessage = {
-      role: 'user', content: content, usedMemoryIds: '', createdAt: Date.now()
+      role: 'user', content: content, usedMemoryIds: isLocal ? CHAT_LOCAL_MARK : '',
+      createdAt: Date.now()
     };
     const userId: number = await this.chatDao.insert(userMsg);
     userMsg.id = userId;
-    Logger.info(TAG, '轮次 ' + turn + ' 用户消息入库 id=' + userId);
+    Logger.info(TAG, '轮次 ' + turn + ' 用户消息入库 id=' + userId + (isLocal ? '（本地命令，不进上下文）' : ''));
     this.messages.push(userMsg);
-    this.history.push({ role: 'user', content: content } as ChatHistoryItem);
+    if (!isLocal) {
+      this.history.push({ role: 'user', content: content } as ChatHistoryItem);
+    }
 
     this.isThinking = true;
     this.status = '正在思考…';
     let finalText: string = '';
     try {
       // 1) 自然记忆命令：本地处理，不走大模型
-      const command = this.memoryService.parseCommand(content);
       if (command.kind !== MemoryCommandKind.NONE) {
         let localReply: string = '';
         if (command.kind === MemoryCommandKind.REMEMBER) {
@@ -301,12 +384,14 @@ export struct ChatView {
           localReply = '已开启新话题：接下来的对话不会带上之前的聊天内容，已经记住的事仍然保留。';
           this.status = '新上下文已开始，记忆保留';
         }
+        // 回执同样打上本地标记且不进 history：它只是「已记住：…」这类提示语，
+        // 拼进上下文等于把记忆内容再说一遍。
         const localMsg: ChatMessage = {
-          role: 'assistant', content: localReply, usedMemoryIds: '', createdAt: Date.now()
+          role: 'assistant', content: localReply, usedMemoryIds: CHAT_LOCAL_MARK, createdAt: Date.now()
         };
         localMsg.id = await this.chatDao.insert(localMsg);
         this.messages.push(localMsg);
-        this.history.push({ role: 'assistant', content: localReply } as ChatHistoryItem);
+        this.messages = this.messages.slice();
         if (command.kind === MemoryCommandKind.NEW_TOPIC) {
           // 真正切开上下文：记下边界时间并清空 history。
           // 只回一句「换个话题」而 history 照旧，模型下一轮仍然看得见前面所有内容（之前的 bug）。
@@ -435,26 +520,34 @@ export struct ChatView {
     }
   }
 
+  /** 消息的稳定 key：优先数据库 id，老数据（没有 id）退回 createdAt */
+  private msgKey(msg: ChatMessage): number {
+    if (msg.id !== undefined && msg.id > 0) {
+      return msg.id;
+    }
+    return msg.createdAt;
+  }
+
   /** 按需朗读某条回复；再次点击同一条则停止 */
-  private async toggleSpeak(index: number, text: string): Promise<void> {
-    Logger.info(TAG, '点击喇叭 index=' + index + ' 当前播放=' + this.playingIndex);
-    if (this.playingIndex === index) {
+  private async toggleSpeak(key: number, text: string): Promise<void> {
+    Logger.info(TAG, '点击喇叭 key=' + key + ' 当前播放=' + this.playingKey);
+    if (this.playingKey === key) {
       this.speech.stopSpeak();
-      this.playingIndex = -1;
+      this.playingKey = -1;
       this.status = '';
       return;
     }
-    this.playingIndex = index;
+    this.playingKey = key;
     this.status = '正在播报…（再点一次可停止）';
-    Logger.info(TAG, '开始播报 index=' + index);
+    Logger.info(TAG, '开始播报 key=' + key);
     try {
-      // 注意：speak() 立即返回（真正的播放靠引擎回调），这里绝不能随即把 playingIndex 清掉，
+      // 注意：speak() 立即返回（真正的播放靠引擎回调），这里绝不能随即把 playingKey 清掉，
       // 否则喇叭根本来不及变绿。结束态由 SpeechService.onState('') 统一回收（见 aboutToAppear）。
       await this.speech.speak(text);
     } catch (e) {
       this.status = '播报失败：' + (e as Error).message;
       Logger.warn(TAG, '播报失败：' + (e as Error).message);
-      this.playingIndex = -1;
+      this.playingKey = -1;
     }
   }
 
@@ -512,8 +605,16 @@ export struct ChatView {
     this.history = [];
   }
 
-  /** 待删除消息下标：弹窗确认时读取 */
-  private pendingDeleteIndex: number = -1;
+  /**
+   * 待删除消息的标识：存 id（老数据没有 id 时用 createdAt 兜底），**不存下标**。
+   *
+   * 这里踩过一个很阴的坑：ForEach 的 key 用的是 msg.id，删掉一条之后剩下的节点 key 没变、
+   * 不会重建，于是 LongPressGesture 闭包里捕获的 index 还是删除前的旧下标。
+   * 表现就是「删了第 3 条，再长按第 5 条，删掉的却是第 6 条 / 或者干脆没反应」。
+   * 改成按下标定位 → 确认前用 id 重新查一次，永远删眼前这一条。
+   */
+  private pendingDeleteId: number = 0;
+  private pendingDeleteAt: number = 0;
 
   /** 统一浅色确认弹窗（白卡 / 18vp 圆角 / 0.4 遮罩），不再用系统深色 AlertDialog */
   private deleteDialog: CustomDialogController = new CustomDialogController({
@@ -522,7 +623,7 @@ export struct ChatView {
       message: '只删除这一条对话，不影响记忆和其他消息',
       confirmText: '删除',
       danger: true,
-      onConfirm: (): void => { this.deleteMessageAt(this.pendingDeleteIndex); }
+      onConfirm: (): void => { this.deletePendingMessage(); }
     }),
     autoCancel: true,
     alignment: DialogAlignment.Center,
@@ -547,21 +648,41 @@ export struct ChatView {
     maskColor: 'rgba(0, 0, 0, 0.4)'
   });
 
-  /** 长按单条消息：确认后删除该条（用户 / AI / 系统提示通用） */
-  private confirmDeleteMessage(index: number): void {
-    if (index < 0 || index >= this.messages.length) {
-      return;
-    }
-    this.pendingDeleteIndex = index;
+  /** 长按单条消息：记下它的身份（id / createdAt），确认后删的才是这一条 */
+  private confirmDeleteMessage(msg: ChatMessage): void {
+    this.pendingDeleteId = msg.id !== undefined ? msg.id : 0;
+    this.pendingDeleteAt = msg.createdAt;
     this.deleteDialog.open();
   }
 
-  private async deleteMessageAt(index: number): Promise<void> {
-    if (index < 0 || index >= this.messages.length) {
+  /** 用 id 在当前列表里重新定位；老数据没有 id 时按创建时间兜底 */
+  private indexOfMessage(id: number, createdAt: number): number {
+    for (let i: number = 0; i < this.messages.length; i++) {
+      const m: ChatMessage = this.messages[i];
+      if (id > 0) {
+        if (m.id === id) {
+          return i;
+        }
+      } else if (m.createdAt === createdAt) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  /**
+   * 删除长按的那一条。
+   * 确认弹窗可能停留几秒，期间列表可能变化（流式回复落库、另一条被删），
+   * 所以按下标删是不安全的，必须按 id 重新定位。
+   */
+  private async deletePendingMessage(): Promise<void> {
+    const index: number = this.indexOfMessage(this.pendingDeleteId, this.pendingDeleteAt);
+    if (index < 0) {
+      this.getUIContext().getPromptAction().showToast({ message: '这条消息已经不在了', duration: 1400 });
       return;
     }
     const msg: ChatMessage = this.messages[index];
-    if (msg.id && msg.id > 0) {
+    if (msg.id !== undefined && msg.id > 0) {
       await this.chatDao.deleteById(msg.id);
     }
     this.messages.splice(index, 1);
@@ -631,13 +752,18 @@ export struct ChatView {
         // 左侧占位与右侧「清空」等宽，保证标题真正居中；清空按钮放到最右，和我方头像同列
         Row().width(44).height(44)
 
-        Blank()
         Text(this.aiName.length > 0 ? this.aiName : '记忆伙伴')
-          .fontSize(18).fontWeight(FontWeight.Bold).letterSpacing(0.6).fontColor('#333333')
+          // 一级页面大标题：与「便签」「设置」同一基准，跟随外观里的正文字号实时缩放
+          .fontSize(AppearanceService.titleSize(this.appearance, TITLE_PAGE))
+          // 字重/颜色与「便签」「设置」两页大标题严格一致：同字号下 Bold 会显得比 Medium 更大更压，
+          // 三处都取 Medium + #1A1A1A，视觉上才是同一个层级。
+          .fontWeight(FontWeight.Medium).letterSpacing(0.6).fontColor('#1A1A1A')
           .fontFamily(this.interfaceFont.length > 0 ? this.interfaceFont : 'HarmonyOS Sans SC')
+          // 占满中间剩余宽度并居中：两侧 44 占位等宽保证视觉居中。
+          // 不能再用 Blank 夹住 + 百分比 maxWidth —— 百分比按扣除两侧固定位后的宽度算，
+          // 22fp 下「~ 爱聊天的兔兔 ~」会被截成「~ 爱聊天的兔…」，末尾的 ~ 丢掉。
+          .layoutWeight(1).textAlign(TextAlign.Center)
           .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-          .constraintSize({ maxWidth: '62%' })
-        Blank()
 
         Row() {
           Text('清空').fontSize(12).fontColor('#8C8C8C')
@@ -648,7 +774,7 @@ export struct ChatView {
         .onClick((): void => { this.confirmClearChat(); })
       }
       .width('100%')
-      .padding({ left: 16, right: 16, top: 10 + this.headerTop, bottom: 10 })
+      .padding({ left: 16, right: 16, top: 8 + this.headerTop, bottom: 8 })
       .border({ width: { bottom: 0.5 }, color: '#E5E5E5' })
       .accessibilityLevel('no')
 
@@ -768,14 +894,14 @@ export struct ChatView {
                 Row() {
                   LineIcon({
                     name: 'speaker',
-                    color: this.playingIndex === index ? '#3E7153' : '#B3B3B3',
+                    color: this.playingKey === this.msgKey(msg) ? '#3E7153' : '#B3B3B3',
                     iconSize: 16
                   })
                 }
                 .width(34).height(30).justifyContent(FlexAlign.Center)
                 .accessibilityRole(AccessibilityRoleType.BUTTON)
-                .accessibilityText(this.playingIndex === index ? '停止朗读' : '朗读这条回复')
-                .onClick((): void => { this.toggleSpeak(index, msg.content); })
+                .accessibilityText(this.playingKey === this.msgKey(msg) ? '停止朗读' : '朗读这条回复')
+                .onClick((): void => { this.toggleSpeak(this.msgKey(msg), msg.content); })
 
                 Row() {
                   LineIcon({ name: 'copy', color: '#B3B3B3', iconSize: 15 })
@@ -796,7 +922,8 @@ export struct ChatView {
             .padding({ top: 8, bottom: 8 })
           }
           .gesture(LongPressGesture().onAction((): void => {
-            this.confirmDeleteMessage(index);
+            // 传 msg 本体而不是 index：index 会被 ForEach 复用导致删错，见 confirmDeleteMessage 注释
+            this.confirmDeleteMessage(msg);
           }))
         }, (msg: ChatMessage, index: number) => {
           // 用 id 做 key：内容变化才能触发重建；插入/删除时也不会错位复用旧节点
@@ -911,9 +1038,6 @@ export struct ChatView {
       .width('100%').layoutWeight(1)
       .accessibilityRole(AccessibilityRoleType.LIST)
       .padding({ left: BUBBLE_MARGIN, right: BUBBLE_MARGIN, top: 6, bottom: 8 })
-      .onAreaChange((oldArea: Area, newArea: Area): void => {
-        this.listWidth = Number(newArea.width);
-      })
       .scrollBar(BarState.Off)
       .edgeEffect(EdgeEffect.Spring)
 
@@ -978,6 +1102,12 @@ export struct ChatView {
       .accessibilityLevel('no')
     }
     .width('100%').height('100%')
+    // 气泡宽度按「整页宽度 − 左右各 16」算，和底部输入胶囊完全同宽。
+    // 这里必须量根容器（全宽）：List 自己带 16 的左右 padding，量它会返回内容宽，
+    // 再减一次 32 就变成了「输入框 100%、气泡 91%」，这曾是气泡看着偏窄的根因。
+    .onAreaChange((oldArea: Area, newArea: Area): void => {
+      this.listWidth = Number(newArea.width);
+    })
     // 底部安全区：Tab 栏 68vp + 栏下边距 18vp + Home Indicator 与 12vp 呼吸间距
     .padding({ bottom: 104 })
     .backgroundColor('#F5F6F8')

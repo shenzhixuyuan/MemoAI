@@ -59,13 +59,19 @@ export interface NoteItem {
   updatedAt: number;
 }
 
-/** WebDAV 云端快照：整个数据库的可序列化结构 */
+/** 备份快照：整个数据库的可序列化结构（本地备份与 WebDAV 共用同一份格式） */
 export interface BackupSnapshot {
+  /** 2 = 含 folders；1 = 旧版 WebDAV 快照（无 folders），导入时按便签里的文件夹反推 */
   version: number;
   exportedAt: number;
   memories: MemoryItem[];
   notes: NoteItem[];
   chatMessages: ChatMessage[];
+  /**
+   * 文件夹清单（含没有便签的空文件夹）。
+   * 只靠 notes.folder 恢复会丢掉空文件夹，用户会发现"备份完少了两个分类"。
+   */
+  folders?: string[];
 }
 
 /** 对话消息 */
