@@ -10,9 +10,11 @@ import { WebDavService } from '../service/WebDavService';
 import { LocalBackupService } from '../service/LocalBackupService';
 import { SettingsSectionTitle } from './SettingsKit';
 import { AppDialog } from './AppDialog';
+import { HapticService } from '../service/HapticService';
 
 @Component
 export struct WebDavBackupView {
+  @StorageLink('interfaceFont') interfaceFont: string = '';
   @State serverUrl: string = '';
   @State username: string = '';
   @State password: string = '';
@@ -146,17 +148,17 @@ export struct WebDavBackupView {
         .padding({ left: 12, right: 12 })
         .onChange((v: string): void => { onChange(v); })
     }
-    .width('100%').padding({ left: 16, right: 16, top: 12, bottom: 0 })
+    .width('100%').padding({ left: 16, right: 16, top: 16, bottom: 0 })
   }
 
   build() {
     Column() {
-      SettingsSectionTitle({ title: 'WebDAV 云端' })
+      SettingsSectionTitle({ title: 'WebDAV 云端', accent: true })
 
       Column() {
         Column({ space: 3 }) {
           Text('传到自己的 WebDAV 目录，用于换机迁移与异地备份')
-            .fontSize(uiFont(13)).fontWeight(FontWeight.Medium).fontColor('#232323').width('100%')
+            .fontSize(uiFont(13)).fontWeight(FontWeight.Medium).fontColor('#232323').fontFamily(this.interfaceFont).width('100%')
           Text('上传会用本机数据覆盖云端那一份；恢复会用云端覆盖本机')
             .fontSize(uiFont(11)).fontColor('#8C8C8C').lineHeight(uiFont(17)).width('100%')
         }
@@ -177,17 +179,17 @@ export struct WebDavBackupView {
           }
           .alignItems(HorizontalAlign.Start).layoutWeight(1)
           Toggle({ type: ToggleType.Switch, isOn: this.autoSync })
-            .onChange((v: boolean): void => { this.autoSync = v; this.save(); })
+            .onChange((v: boolean): void => { HapticService.tap(); this.autoSync = v; this.save(); })
         }
-        .width('100%').padding({ left: 16, right: 16, top: 12, bottom: 4 })
+        .width('100%').padding({ left: 16, right: 16, top: 16, bottom: 16 })
         .justifyContent(FlexAlign.SpaceBetween).alignItems(VerticalAlign.Center)
 
         Row({ space: 10 }) {
           Button('测试连接').layoutWeight(1).height(36).backgroundColor('#F5F7F6')
-            .borderRadius(18).fontColor('#059669').fontSize(uiFont(14))
-            .onClick((): void => { this.test(); })
+            .borderRadius(18).fontColor('#059669').fontFamily(this.interfaceFont).fontSize(uiFont(14))
+            .onClick((): void => { HapticService.tap(); this.test(); })
           Button('保存设置').layoutWeight(1).height(36).backgroundColor('#F5F7F6')
-            .borderRadius(18).fontColor('#059669').fontSize(uiFont(14))
+            .borderRadius(18).fontColor('#059669').fontFamily(this.interfaceFont).fontSize(uiFont(14))
             .onClick((): void => {
               this.save().then((ok: boolean): void => {
                 if (ok) { this.toast('已保存（密码仅存本机）'); }
@@ -199,11 +201,11 @@ export struct WebDavBackupView {
         Row({ space: 10 }) {
           Button('上传到云端').layoutWeight(1).height(38).backgroundColor('#10B981')
             .borderRadius(19).fontColor('#FFFFFF').fontSize(uiFont(14))
-            .onClick((): void => { this.upload(); })
+            .onClick((): void => { HapticService.confirm(); this.upload(); })
           Button('从云端恢复').layoutWeight(1).height(38).backgroundColor('#FFFFFF')
             .borderRadius(19).fontColor('#D9483B').fontSize(uiFont(14))
             .border({ width: 1, color: '#D9483B' })
-            .onClick((): void => { this.restoreDialog.open(); })
+            .onClick((): void => { HapticService.tap(); this.restoreDialog.open(); })
         }
         .width('100%').padding({ left: 16, right: 16, top: 10, bottom: 16 })
       }

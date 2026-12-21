@@ -27,12 +27,20 @@ export interface MemoryPolicyConfig {
   maxSearchResults: number;
 }
 
+/**
+ * 1.16 起预算收紧（用户要求「必须把上下文压下来」）。
+ *
+ * 旧值 2200 / 600 / 700 / 8 / 4 下，一轮对话的记忆段加上主动记忆动辄 3000+ token；
+ * 现在常驻画像单独限 8 条 / 1200 token，其余各段共享 1000 —— 正常情况下整段 ≈ 1200~1600。
+ *
+ * 这些数字是「上限」不是「配额」：没有命中就一条都不占，别为了填满去凑。
+ */
 export const DEFAULT_MEMORY_POLICY: MemoryPolicyConfig = {
-  maxMemoryTokens: 2200,
-  summaryTokens: 600,
-  retrievalTokens: 700,
-  recentMessages: 8,
-  maxSearchResults: 4
+  maxMemoryTokens: 1000,
+  summaryTokens: 350,
+  retrievalTokens: 350,
+  recentMessages: 6,
+  maxSearchResults: 3
 };
 
 /** 检索命中事件（带来源 id 与时间，用于溯源裁剪） */

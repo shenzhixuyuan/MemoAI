@@ -7,6 +7,7 @@ import { uiFont } from '../service/AppearanceService';
  */
 @Component
 export struct LicenseView {
+  @StorageLink('interfaceFont') interfaceFont: string = '';
   @State content: string = '';
   @State failed: boolean = false;
 
@@ -30,7 +31,7 @@ export struct LicenseView {
       Row({ space: 8 }) {
         Column().width(3).height(16).backgroundColor('#10B981').borderRadius(2)
         Text('第三方代码与许可')
-          .fontSize(uiFont(13)).fontWeight(FontWeight.Medium).fontColor('#232323')
+          .fontSize(uiFont(13)).fontWeight(FontWeight.Medium).fontColor('#232323').fontFamily(this.interfaceFont)
       }
       .width('100%').alignItems(VerticalAlign.Center)
 
@@ -38,7 +39,7 @@ export struct LicenseView {
         .fontSize(uiFont(12))
         .lineHeight(uiFont(19))
         .fontColor('#333333')
-        .fontFamily('HarmonyOS Sans SC')
+        .fontFamily(this.interfaceFont)
         .width('100%')
         .wordBreak(WordBreak.BREAK_WORD)
         .copyOption(CopyOptions.LocalDevice)

@@ -10,21 +10,70 @@
  */
 import { WebDavConfig, ConfigService } from '../service/ConfigService';
 import { uiFont } from '../service/AppearanceService';
-import { LocalBackupItem, LocalBackupService } from '../service/LocalBackupService';
-import { SettingRow, SettingsSectionTitle } from './SettingsKit';
+import {
+  LocalBackupItem, LocalBackupService, NotesExportResult, NotesImportResult
+} from '../service/LocalBackupService';
+import { HapticService } from '../service/HapticService';
+import { SettingRow, SettingsSectionTitle, SETTING_CARD_PAD_V } from './SettingsKit';
 
 @Component
 export struct BackupView {
+  @StorageLink('interfaceFont') interfaceFont: string = '';
   /** 本机备份份数与最近一份时间：让用户不点进去也知道有没有备份 */
   @State localCount: number = 0;
   @State localLatest: number = 0;
   @State lastSyncAt: number = 0;
   @State serverConfigured: boolean = false;
+  /** 正在导出便签 Markdown（防连点） */
+  @State exportingNotes: boolean = false;
+  /** 正在导入 Markdown 便签（防连点） */
+  @State importingNotes: boolean = false;
 
   onOpenLocal: () => void = (): void => {};
   onOpenDav: () => void = (): void => {};
 
   private local: LocalBackupService = new LocalBackupService();
+
+  private toast(msg: string): void {
+    this.getUIContext().getPromptAction().showToast({ message: msg, duration: 1800 });
+  }
+
+  /** 导出全部便签为 Markdown（用户自己选目录；取消不算失败） */
+  private async exportNotes(): Promise<void> {
+    if (this.exportingNotes) {
+      return;
+    }
+    HapticService.tap();
+    this.exportingNotes = true;
+    try {
+      const r: NotesExportResult = await this.local.exportNotesMarkdown();
+      if (r.uri.length > 0) {
+        this.toast('已导出 ' + String(r.count) + ' 条便签为 Markdown');
+      }
+    } catch (e) {
+      this.toast('导出失败：' + (e as Error).message);
+    }
+    this.exportingNotes = false;
+  }
+
+  /** 选 .md 文件导入成便签（重复内容跳过） */
+  private async importNotes(): Promise<void> {
+    if (this.importingNotes) {
+      return;
+    }
+    HapticService.tap();
+    this.importingNotes = true;
+    try {
+      const r: NotesImportResult = await this.local.importNotesMarkdown();
+      if (r.files > 0) {
+        this.toast(r.count > 0 ? '已导入 ' + String(r.count) + ' 条便签'
+          : '这些内容已经在便签里了，没有新增');
+      }
+    } catch (e) {
+      this.toast('导入失败：' + (e as Error).message);
+    }
+    this.importingNotes = false;
+  }
 
   aboutToAppear(): void {
     this.refresh();
@@ -68,9 +117,11 @@ export struct BackupView {
 
   build() {
     Column() {
-      SettingsSectionTitle({ title: '备份位置' })
+      // 子页容器统一给 16 的页边距，而这个标题自己还带 14 的顶距，首屏就比系统设置那类
+      // 直接开卡片的页面整体低一档。这里把自带的那段抵掉，两页第一行落在同一条基线上。
+      SettingsSectionTitle({ title: '备份位置', accent: true }).margin({ top: -12 })
 
-      Column({ space: 4 }) {
+      Column({ space: 0 }) {
         SettingRow({
           icon: 'database', title: '本机备份', subtitle: this.localSubtitle(),
           onTap: (): void => { this.onOpenLocal(); }
@@ -80,7 +131,7 @@ export struct BackupView {
           onTap: (): void => { this.onOpenDav(); }
         })
       }
-      .width('100%').padding({ top: 6, bottom: 6 })
+      .width('100%').padding({ top: SETTING_CARD_PAD_V, bottom: SETTING_CARD_PAD_V })
       .backgroundColor('#FFFFFF').borderRadius(16)
       .shadow({ radius: 16, color: '#0A000000', offsetY: 4 })
 
@@ -89,9 +140,25 @@ export struct BackupView {
         .fontSize(uiFont(11)).fontColor('#B3B3B3').lineHeight(uiFont(18)).width('100%')
         .padding({ left: 4, right: 4, top: 8 })
 
-      Text('服务商与 API Key、头像、外观等设置不在备份里，换机后需重新配置。')
-        .fontSize(uiFont(11)).fontColor('#B3B3B3').lineHeight(uiFont(18)).width('100%')
-        .padding({ left: 4, right: 4, top: 4 })
+      // 导出：只给标准 Markdown 便签（Flomo / Obsidian 通用），与整库 JSON 备份分开
+      SettingsSectionTitle({ title: '导出 / 导入' }).margin({ top: 12 })
+      Column({ space: 0 }) {
+        SettingRow({
+          icon: 'note',
+          title: this.exportingNotes ? '正在导出…' : '便签导出为 Markdown',
+          subtitle: '全部便签 · 标签写成 #tag · Flomo / Obsidian 可读',
+          onTap: (): void => { this.exportNotes(); }
+        })
+        SettingRow({
+          icon: 'note',
+          title: this.importingNotes ? '正在导入…' : '导入 Markdown 便签',
+          subtitle: '选 .md 文件 · Obsidian 笔记也行 · 重复的跳过',
+          onTap: (): void => { this.importNotes(); }
+        })
+      }
+      .width('100%').padding({ top: SETTING_CARD_PAD_V, bottom: SETTING_CARD_PAD_V })
+      .backgroundColor('#FFFFFF').borderRadius(16)
+      .shadow({ radius: 16, color: '#0A000000', offsetY: 4 })
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)

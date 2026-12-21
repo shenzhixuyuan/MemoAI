@@ -9,12 +9,17 @@
 import {
   ExternalBackupInfo, LocalBackupInfo, LocalBackupItem, LocalBackupResult, LocalBackupService
 } from '../service/LocalBackupService';
-import { SettingsDivider, SettingsSectionTitle } from './SettingsKit';
+import {
+  SettingsDivider, SettingsSectionTitle,
+  SETTING_ROW_PAD_V, SETTING_ROW_MIN_H, SETTING_CARD_PAD_V
+} from './SettingsKit';
 import { AppDialog } from './AppDialog';
 import { uiFont } from '../service/AppearanceService';
+import { HapticService } from '../service/HapticService';
 
 @Component
 export struct LocalBackupView {
+  @StorageLink('interfaceFont') interfaceFont: string = '';
   @State items: LocalBackupItem[] = [];
   /** 正在进行的长操作文案（空 = 空闲） */
   @State busy: string = '';
@@ -276,7 +281,7 @@ export struct LocalBackupView {
       Column({ space: 3 }) {
         Row({ space: 6 }) {
           Text(LocalBackupService.formatTime(item.at))
-            .fontSize(uiFont(14)).fontWeight(FontWeight.Medium).fontColor('#232323').maxLines(1)
+            .fontSize(uiFont(14)).fontWeight(FontWeight.Medium).fontColor('#232323').fontFamily(this.interfaceFont).maxLines(1)
           if (item.auto) {
             Text('自动')
               .fontSize(uiFont(10)).fontColor('#8C8C8C')
@@ -292,28 +297,29 @@ export struct LocalBackupView {
       .alignItems(HorizontalAlign.Start).layoutWeight(1)
 
       Text('恢复')
-        .fontSize(uiFont(13)).fontColor('#059669')
+        .fontSize(uiFont(13)).fontColor('#059669').fontFamily(this.interfaceFont)
         .height(44).padding({ left: 10, right: 10 })
         .textAlign(TextAlign.Center)
-        .onClick((): void => { this.askRestore(item); })
+        .onClick((): void => { HapticService.tap(); this.askRestore(item); })
       Text('删除')
         .fontSize(uiFont(13)).fontColor('#8C8C8C')
         .height(44).padding({ left: 10, right: 10 }).margin({ left: 2 })
         .textAlign(TextAlign.Center)
-        .onClick((): void => { this.askRemove(item); })
+        .onClick((): void => { HapticService.tap(); this.askRemove(item); })
     }
-    .width('100%').padding({ left: 16, right: 10, top: 8, bottom: 8 })
+    .width('100%').constraintSize({ minHeight: SETTING_ROW_MIN_H })
+    .padding({ left: 16, right: 16, top: SETTING_ROW_PAD_V, bottom: SETTING_ROW_PAD_V })
     .alignItems(VerticalAlign.Center)
   }
 
   build() {
     Column() {
-      SettingsSectionTitle({ title: '本机备份' })
+      SettingsSectionTitle({ title: '本机备份', accent: true })
 
       Column() {
         Column({ space: 3 }) {
           Text('不需要网络，适合改动数据前先存一份')
-            .fontSize(uiFont(13)).fontWeight(FontWeight.Medium).fontColor('#232323').width('100%')
+            .fontSize(uiFont(13)).fontWeight(FontWeight.Medium).fontColor('#232323').fontFamily(this.interfaceFont).width('100%')
           Text('整库打包存在应用私有目录，最多保留 10 份，超出自动清理最旧的')
             .fontSize(uiFont(11)).fontColor('#8C8C8C').lineHeight(uiFont(17)).width('100%')
         }
@@ -326,7 +332,7 @@ export struct LocalBackupView {
             .borderRadius(19).fontColor('#FFFFFF').fontSize(uiFont(14))
             .enabled(this.busy.length === 0)
             .opacity(this.busy.length === 0 ? 1 : 0.6)
-            .onClick((): void => { this.createBackup(); })
+            .onClick((): void => { HapticService.confirm(); this.createBackup(); })
         }
         .width('100%').padding({ left: 16, right: 16, bottom: 6 })
 
@@ -346,12 +352,12 @@ export struct LocalBackupView {
 
       // 第二张卡：与「本机备份」分开 —— 上面那份是应用私有目录里的快速回滚点，
       // 这里是能带出应用的实体文件，用途不同（换机 / 拷到电脑 / 发给别人）。
-      SettingsSectionTitle({ title: '导出与导入' })
+      SettingsSectionTitle({ title: '导出与导入', accent: true })
 
       Column() {
         Column({ space: 3 }) {
           Text('导出成文件，可在文件管理里找到')
-            .fontSize(uiFont(13)).fontWeight(FontWeight.Medium).fontColor('#232323').width('100%')
+            .fontSize(uiFont(13)).fontWeight(FontWeight.Medium).fontColor('#232323').fontFamily(this.interfaceFont).width('100%')
           Text('保存位置由系统文件选择器决定（默认下载目录）；换机时可先导出再拷到新手机导入')
             .fontSize(uiFont(11)).fontColor('#8C8C8C').lineHeight(uiFont(17)).width('100%')
         }
@@ -361,18 +367,18 @@ export struct LocalBackupView {
         Row({ space: 10 }) {
           Button('导出到文件')
             .layoutWeight(1).height(38).backgroundColor('#FFFFFF')
-            .borderRadius(19).fontColor('#059669').fontSize(uiFont(14))
+            .borderRadius(19).fontColor('#059669').fontFamily(this.interfaceFont).fontSize(uiFont(14))
             .border({ width: 1, color: '#10B981' })
             .enabled(this.busy.length === 0)
             .opacity(this.busy.length === 0 ? 1 : 0.6)
-            .onClick((): void => { this.exportFile(); })
+            .onClick((): void => { HapticService.tap(); this.exportFile(); })
           Button('从文件恢复')
             .layoutWeight(1).height(38).backgroundColor('#FFFFFF')
             .borderRadius(19).fontColor('#D9483B').fontSize(uiFont(14))
             .border({ width: 1, color: '#D9483B' })
             .enabled(this.busy.length === 0)
             .opacity(this.busy.length === 0 ? 1 : 0.6)
-            .onClick((): void => { this.pickImport(); })
+            .onClick((): void => { HapticService.tap(); this.pickImport(); })
         }
         .width('100%').padding({ left: 16, right: 16, bottom: 16 })
       }

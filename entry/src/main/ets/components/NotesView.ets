@@ -3,9 +3,12 @@ import { MemoryService } from '../service/MemoryService';
 import { backNav } from '../service/BackNavService';
 import { AppearanceConfig, AppearanceService, TITLE_PAGE, TITLE_SUB } from '../service/AppearanceService';
 import { Events } from '../common/Events';
+import { Motion } from '../common/Motion';
 import { AppDialog } from './AppDialog';
 import { LineIcon } from './LineIcon';
 import { BackButton } from './SettingsKit';
+import { WidgetService } from '../service/WidgetService';
+import { HapticService } from '../service/HapticService';
 
 /** 便签分类：all 全部 / starred 加星 / trash 回收站 / folder:xxx 自定义文件夹 */
 const CAT_ALL: string = 'all';
@@ -44,6 +47,11 @@ export struct NotesView {
   @State newFolderName: string = '';
   @State renamingFolder: string = '';
   @State renameText: string = '';
+  /** 正在做星标弹跳的便签 id（0 表示没有）。绑到图标的 scale 上，必须 @State 才会重绘 */
+  @State starPulseId: number = 0;
+  /** 桌面便签卡当前固定的是哪一条便签（0 = 自动：置顶或最近一条） */
+  @State cardPinnedId: number = 0;
+  private starBusy: boolean = false;
   // 编辑页所需的当前便签状态（卡片底部操作已移入编辑页）
   @State editingSynced: boolean = false;
   @State editingMemoryIds: string = '';
@@ -57,11 +65,24 @@ export struct NotesView {
    */
   @State appearance: AppearanceConfig = {
     displayMode: 'system', interfaceFont: '', listView: 'card', immersiveStatus: false,
-    bodyFont: '', bodyFontSize: 15, lineHeight: 1.6, paragraphSpacing: 10, bodyWidth: 75
+    bodyFont: '', bodyFace: 'system', bodyFontSize: 15, lineHeight: 1.6, paragraphSpacing: 10, bodyWidth: 75
   };
   @StorageLink(AppearanceService.VERSION_KEY) @Watch('reloadHeaderTop') appearanceVersion: number = 0;
-  /** 记忆表任何写操作都会广播：在「我的记忆」里删掉关联记忆后，这里的按钮要立刻恢复 */
+  /** 记忆表任何写操作都会广播：在「AI 的记忆」里删掉关联记忆后，这里的按钮要立刻恢复 */
   @StorageLink(Events.MEMORY_CHANGED) @Watch('onMemoryChanged') memoryVersion: number = 0;
+  /** 对话里「一键存便签」写进了 notes 表：切过来之前就要刷新，否则看不到刚存的那条 */
+  @StorageLink(Events.NOTES_CHANGED) @Watch('onMemoryChanged') noteVersion: number = 0;
+  /**
+   * 外部请求「新建一条便签」（长按底部导航的便签）。
+   * 值是一个时间戳：消费后立刻复位成 0，避免下次进入便签页又被推一次编辑页。
+   */
+  @StorageLink('noteNewRequest') @Watch('onNewNoteRequest') noteNewRequest: number = 0;
+  /**
+   * 「外观设置 → 界面字体」选中的字体。
+   * 一级大标题必须和对话页昵称用同一套字族，否则同一个字号下笔画粗细不同，
+   * 并排看就是一深一浅（用户 2026-12-12 指出「全部便签更黑一些」）。
+   */
+  @StorageLink('interfaceFont') interfaceFont: string = '';
 
   private memoryService: MemoryService = new MemoryService();
   /** 待删除的文件夹名（确认弹窗读取） */
@@ -92,6 +113,10 @@ export struct NotesView {
   aboutToAppear(): void {
     this.refresh();
     this.reloadHeaderTop();
+    // 首次构建时 @Watch 不会触发：如果进来之前就有人按了「长按便签新建」，这里补一次
+    if (this.noteNewRequest > 0) {
+      setTimeout((): void => { this.onNewNoteRequest(); }, 40);
+    }
     // 注册返回层级：文件夹选择器 → 编辑页/关联记忆 → 下拉/搜索 → 主页
     backNav.register('notes', (): boolean => {
       if (this.subPage === 'folderPicker') {
@@ -147,7 +172,15 @@ export struct NotesView {
     return '全部便签';
   }
 
+  /**
+   * 触觉反馈统一放在动作方法里，而不是散在各个 onClick 上。
+   *
+   * 便签页有 27 处点击，同一个动作（打开编辑、存便签、删到回收站）往往有两三个入口
+   * —— 卡片本体、右侧图标、空态按钮。写在方法里就一次覆盖全部入口，也不会因为
+   * 后来加了个新入口而漏掉震动。
+   */
   private async chooseCategory(cat: string): Promise<void> {
+    HapticService.tap();
     this.category = cat;
     this.showFolderMenu = false;
     this.showCreateInMenu = false;
@@ -157,6 +190,7 @@ export struct NotesView {
   }
 
   private async cancelSearch(): Promise<void> {
+    HapticService.tap();
     this.showSearch = false;
     this.searchText = '';
     await this.refresh();
@@ -164,6 +198,7 @@ export struct NotesView {
 
   /** 在分类下拉里新建文件夹 */
   private async createFolderFromMenu(): Promise<void> {
+    HapticService.tap();
     const name: string = this.newFolderInMenu.trim();
     if (name.length === 0) {
       this.hint = '请输入文件夹名称';
@@ -180,6 +215,7 @@ export struct NotesView {
 
   /** 新建或编辑便签 */
   private openEditor(note?: NoteItem): void {
+    HapticService.tap();
     if (note && note.id) {
       this.editingId = note.id;
       this.title = note.title;
@@ -201,12 +237,35 @@ export struct NotesView {
     }
     this.hint = '';
     this.subPage = 'editor';
-    // 每次进编辑页都核对一遍关联记忆是否还在（可能刚在「我的记忆」里删掉）
+    // 桌面便签卡固定的是哪一条：每次进编辑页都重读，在设置页换过也能对上
+    WidgetService.getPinnedNoteId().then((id: number): void => {
+      this.cardPinnedId = id;
+    }).catch((): void => {});
+    // 每次进编辑页都核对一遍关联记忆是否还在（可能刚在「AI 的记忆」里删掉）
     if (note && note.id) {
       this.verifySyncedState(note).catch((e: Error): void => {
         this.hint = '校验关联记忆失败：' + e.message;
       });
     }
+  }
+
+  /**
+   * 响应「长按导航便签」发来的新建请求。
+   * 已经在子页（编辑 / 文件夹选择 / 关联记忆）时直接忽略 —— 不能把用户正在写的东西冲掉。
+   */
+  onNewNoteRequest(): void {
+    const stamp: number = this.noteNewRequest;
+    if (stamp <= 0) {
+      return;
+    }
+    this.noteNewRequest = 0; // 消费掉，再来一次才需要新的时间戳
+    if (this.subPage.length > 0) {
+      return;
+    }
+    this.showFolderMenu = false;
+    this.showCreateInMenu = false;
+    this.showSearch = false;
+    this.openEditor();
   }
 
   /** 记忆变更广播：刷新列表；编辑页开着就同步核对按钮状态 */
@@ -250,6 +309,7 @@ export struct NotesView {
   }
 
   private async saveNote(): Promise<void> {
+    HapticService.confirm();
     const text: string = this.content.trim();
     if (text.length === 0) {
       this.hint = '内容不能为空';
@@ -264,7 +324,7 @@ export struct NotesView {
         old.content = text;
         old.folder = folderName;
         if (contentChanged) {
-          // 正文改了，旧记忆就对不上了：复位同步状态，允许重新喂给 AI（旧记忆可在「我的记忆」里删）
+          // 正文改了，旧记忆就对不上了：复位同步状态，允许重新喂给 AI（旧记忆可在「AI 的记忆」里删）
           old.isSyncedToMemory = false;
           old.memoryIds = '';
         }
@@ -288,6 +348,7 @@ export struct NotesView {
 
   /** 打开文件夹选择器（编辑器内点击「文件夹」行） */
   private openFolderPicker(): void {
+    HapticService.tap();
     this.newFolderName = '';
     this.renamingFolder = '';
     this.renameText = '';
@@ -296,6 +357,7 @@ export struct NotesView {
 
   /** 选择器内新建文件夹并选中 */
   private async createFolderInPicker(): Promise<void> {
+    HapticService.tap();
     const name: string = this.newFolderName.trim();
     if (name.length === 0) {
       this.hint = '请输入文件夹名称';
@@ -314,6 +376,7 @@ export struct NotesView {
 
   /** 提交重命名 */
   private async submitRename(): Promise<void> {
+    HapticService.tap();
     const name: string = this.renameText.trim();
     if (name.length === 0) {
       this.hint = '请输入新名称';
@@ -341,6 +404,7 @@ export struct NotesView {
     if (name.length === 0 || name === '默认') {
       return;
     }
+    HapticService.confirm();
     const ok: boolean = await this.memoryService.folder.remove(name);
     if (ok) {
       if (this.currentFolder === name) {
@@ -362,6 +426,7 @@ export struct NotesView {
 
   private async trashNote(note: NoteItem): Promise<void> {
     if (note.id) {
+      HapticService.tap();
       await this.memoryService.note.moveToTrash(note.id);
       await this.refresh();
     }
@@ -369,6 +434,7 @@ export struct NotesView {
 
   private async restoreNote(note: NoteItem): Promise<void> {
     if (note.id) {
+      HapticService.tap();
       await this.memoryService.note.restore(note.id);
       await this.refresh();
     }
@@ -376,14 +442,39 @@ export struct NotesView {
 
   private async deleteForever(note: NoteItem): Promise<void> {
     if (note.id) {
+      HapticService.confirm();
       await this.memoryService.note.delete(note.id);
       await this.refresh();
     }
   }
 
   private async emptyTrash(): Promise<void> {
+    HapticService.confirm();
     await this.memoryService.note.emptyTrash();
     await this.refresh();
+  }
+
+  /**
+   * 星标：先弹一下再落库。
+   * 不能「点了直接 toggleStar」——refresh 会立刻重建卡片，scale 动画还没开始就被替换掉了。
+   * 两段各 120ms：放大 → 回落，之后才写库刷新，肉眼看就是「按下去弹了一下、变成实心」。
+   * starBusy 防连点：快速双击会在同一个旧状态上算两次反，结果又变回原样。
+   */
+  private starPulse(note: NoteItem): void {
+    const id: number = note.id ?? 0;
+    if (this.starBusy || id === 0) {
+      return;
+    }
+    HapticService.tap();
+    this.starBusy = true;
+    this.starPulseId = id;
+    setTimeout((): void => {
+      this.starPulseId = 0;
+      setTimeout((): void => {
+        this.starBusy = false;
+        this.toggleStar(note);
+      }, 120);
+    }, 120);
   }
 
   private async toggleStar(note: NoteItem): Promise<void> {
@@ -396,9 +487,36 @@ export struct NotesView {
   /** 置顶 / 取消置顶：置顶便签始终在最前，内部按更新时间排 */
   private async togglePin(note: NoteItem): Promise<void> {
     if (note.id) {
+      HapticService.tap();
       await this.memoryService.note.setPinned(note.id, !note.isPinned);
       this.hint = note.isPinned ? '已取消置顶' : '已置顶，便签移到最前';
       await this.refresh();
+    }
+  }
+
+  /** 当前这条便签是不是正在桌面便签卡上显示 */
+  private isOnCard(): boolean {
+    return this.editingId > 0 && this.cardPinnedId === this.editingId;
+  }
+
+  /**
+   * 「加入桌面便签卡」/「取消」。
+   * 桌面便签卡默认显示置顶或最近一条，但用户常常想让某一条长期留在桌面 ——
+   * 所以这里给一个明确的选择入口：指定了就一直显示它，取消就回到自动。
+   */
+  private async toggleCardPin(): Promise<void> {
+    if (this.editingId <= 0) {
+      return;
+    }
+    HapticService.confirm();
+    if (this.isOnCard()) {
+      await WidgetService.setPinnedNoteId(0);
+      this.cardPinnedId = 0;
+      this.hint = '已从桌面便签卡移除，桌面改回显示置顶或最近一条';
+    } else {
+      await WidgetService.setPinnedNoteId(this.editingId);
+      this.cardPinnedId = this.editingId;
+      this.hint = '已加入桌面便签卡，桌面上就显示这一条';
     }
   }
 
@@ -409,10 +527,11 @@ export struct NotesView {
     if (note.isSyncedToMemory && note.memoryIds.length > 0) {
       return;
     }
+    HapticService.confirm();
     this.hint = '正在抽取记忆…';
     try {
       const ids: number[] = await this.memoryService.syncNoteToMemory(note.id);
-      this.hint = '已喂给 AI，写入 ' + ids.length + ' 条记忆，可到「我的记忆」查看';
+      this.hint = '已喂给 AI，写入 ' + ids.length + ' 条记忆，可到「AI 的记忆」查看';
     } catch (e) {
       this.hint = '抽取失败：' + (e as Error).message;
     }
@@ -424,6 +543,7 @@ export struct NotesView {
     if (this.editingId <= 0 || this.editingSynced) {
       return;
     }
+    HapticService.confirm();
     this.hint = '正在抽取记忆…';
     try {
       const ids: number[] = await this.memoryService.syncNoteToMemory(this.editingId);
@@ -449,6 +569,7 @@ export struct NotesView {
     if (this.editingId <= 0) {
       return;
     }
+    HapticService.tap();
     await this.memoryService.note.moveToTrash(this.editingId);
     this.subPage = '';
     this.hint = '已移到回收站';
@@ -475,6 +596,7 @@ export struct NotesView {
   }
 
   private async showMemoryIds(ids: string): Promise<void> {
+    HapticService.tap();
     this.linkedHadIds = ids.length > 0;
     const alive: MemoryItem[] = ids.length > 0 ? await this.memoryService.memory.getByIds(ids) : [];
     this.linkedMemories = alive;
@@ -530,10 +652,15 @@ export struct NotesView {
             Row() {
               Text(note.isStarred ? '★' : '☆').fontSize(20)
                 .fontColor(note.isStarred ? '#E0A83C' : '#B3B3B3')
+                .scale({
+                  x: this.starPulseId === note.id ? 1.3 : 1,
+                  y: this.starPulseId === note.id ? 1.3 : 1
+                })
+                .animation({ duration: 120, curve: Curve.EaseOut })
             }
             .width(38).height(40)
             .justifyContent(FlexAlign.Center)
-            .onClick((): void => { this.toggleStar(note); })
+            .onClick((): void => { this.starPulse(note); })
           }
           .alignItems(VerticalAlign.Center)
         }
@@ -542,7 +669,7 @@ export struct NotesView {
       // 正文展示 + 同样可点进编辑。
       // 之前只把 onClick 绑在标题上，点正文没反应 —— 卡片最大的一块热区反而点不动。
       // 正文不设 minHeight（否则 44vp 会把卡片撑高），点击判定按文字自身范围即可。
-      // 字号 / 字体 / 行距取「对话排版」，和聊天气泡、我的记忆保持同一观感。
+      // 字号 / 字体 / 行距取「对话排版」，和聊天气泡、AI 的记忆保持同一观感。
       Text(note.content)
         .fontSize(AppearanceService.bodySize(this.appearance))
         .fontFamily(AppearanceService.bodyFamily(this.appearance))
@@ -569,6 +696,8 @@ export struct NotesView {
               .fontSize(AppearanceService.titleSize(this.appearance, TITLE_PAGE))
               .fontWeight(FontWeight.Medium)
               .letterSpacing(0.6).fontColor('#232323')
+              // 与对话页昵称同一套字族（含「大标题字体」设置）；未设置时空串 = 跟随系统
+              .fontFamily(this.interfaceFont)
               // 文件夹名是用户自定内容：限宽 + 单行省略，字号放大后也不会把右侧按钮挤出屏幕
               .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
               .constraintSize({ maxWidth: '56%' })
@@ -576,6 +705,7 @@ export struct NotesView {
           }
           .height(44).padding({ right: 8 })
           .onClick((): void => {
+            HapticService.tap();
             this.showFolderMenu = !this.showFolderMenu;
             this.showCreateInMenu = false;
           })
@@ -597,6 +727,7 @@ export struct NotesView {
             }
             .width(44).height(44).justifyContent(FlexAlign.Center)
             .onClick((): void => {
+              HapticService.tap();
               this.showSearch = true;
               this.showFolderMenu = false;
             })
@@ -605,37 +736,44 @@ export struct NotesView {
         .width('100%').padding({ left: 16, right: 16, top: 8 + this.headerTop, bottom: 8 })
         .alignItems(VerticalAlign.Center)
 
-        if (this.showSearch) {
-          Row({ space: 8 }) {
-            Row({ space: 6 }) {
-              Row() {
-                LineIcon({ name: 'search', color: '#8C8C8C', iconSize: 16 })
-              }
-              .width(18).height(18).justifyContent(FlexAlign.Center)
-              TextInput({ text: this.searchText, placeholder: '搜索便签内容…' })
-                .layoutWeight(1).height(40).fontSize(14)
-                .backgroundColor('#FFFFFF').borderRadius(20).border({ width: 1, color: '#E5E5E5' })
-                .onChange((v: string): void => { this.searchText = v; this.refresh(); })
-              if (this.searchText.length > 0) {
-                Row() {
-                  Text('×').fontSize(17).fontColor('#8C8C8C')
-                }
-                .width(44).height(44).justifyContent(FlexAlign.Center)
-                .onClick((): void => { this.searchText = ''; this.refresh(); })
-              }
-            }
-            .layoutWeight(1).height(44).padding({ left: 6, right: 2 })
-            .backgroundColor('#F2F4F3').borderRadius(22)
-
+      // 搜索栏：原来用 if 直接插进布局树，展开/收起时列表会瞬间被顶下去。
+      // 改成常驻节点 + 高度/透明度过渡，列表跟着滑动；收起时高度 0 + clip，输入框不可见也不可点。
+      Column() {
+        Row({ space: 8 }) {
+          Row({ space: 6 }) {
             Row() {
-              Text('取消').fontSize(13).fontColor('#059669')
+              LineIcon({ name: 'search', color: '#8C8C8C', iconSize: 16 })
             }
-            .height(44).constraintSize({ minWidth: 44 }).padding({ left: 8, right: 8 })
-            .justifyContent(FlexAlign.Center)
-            .onClick((): void => { this.cancelSearch(); })
+            .width(18).height(18).justifyContent(FlexAlign.Center)
+            TextInput({ text: this.searchText, placeholder: '搜索便签内容…' })
+              .layoutWeight(1).height(40).fontSize(14)
+              .backgroundColor('#FFFFFF').borderRadius(20).border({ width: 1, color: '#E5E5E5' })
+              .onChange((v: string): void => { this.searchText = v; this.refresh(); })
+            if (this.searchText.length > 0) {
+              Row() {
+                Text('×').fontSize(17).fontColor('#8C8C8C')
+              }
+              .width(44).height(44).justifyContent(FlexAlign.Center)
+              .onClick((): void => { HapticService.tap(); this.searchText = ''; this.refresh(); })
+            }
           }
-          .width('100%').padding({ left: 16, right: 16, bottom: 6 })
+          .layoutWeight(1).height(44).padding({ left: 6, right: 2 })
+          .backgroundColor('#F2F4F3').borderRadius(22)
+
+          Row() {
+            Text('取消').fontSize(13).fontColor('#059669')
+          }
+          .height(44).constraintSize({ minWidth: 44 }).padding({ left: 8, right: 8 })
+          .justifyContent(FlexAlign.Center)
+          .onClick((): void => { this.cancelSearch(); })
         }
+        .width('100%').padding({ left: 16, right: 16, top: 0, bottom: 6 })
+      }
+      .width('100%')
+      .height(this.showSearch ? 50 : 0)
+      .opacity(this.showSearch ? 1 : 0)
+      .clip(true)
+      .animation({ duration: Motion.BODY, curve: Curve.FastOutSlowIn })
 
         if (this.category === CAT_TRASH && this.notes.length > 0) {
           Row() {
@@ -664,6 +802,9 @@ export struct NotesView {
         }.width('100%').layoutWeight(1).align(Alignment.Top)
       }
       .width('100%').height('100%').backgroundColor('#F5F7F6')
+      // 与「我的」一致：子页推入时首页左让 10vp，配合子页淡入形成层次
+      .translate({ x: this.subPage.length > 0 ? -Motion.SHIFT : 0 })
+      .animation({ duration: Motion.PAGE_IN, curve: Curve.FastOutSlowIn })
 
       // 分类弹层：遮罩 + 浮起卡片（原先内联在标题下面，把列表整体往下顶，也没有点击收起的区域）
       if (this.showFolderMenu) {
@@ -684,14 +825,28 @@ export struct NotesView {
         .alignItems(VerticalAlign.Top)
       }
 
+      // 三个子页共用一套 push/pop。外面包一层 Stack 是因为 transition 必须挂在
+      // if 直接包裹的节点上；子页 builder 的根节点是 Column，包一层不改变任何布局。
       if (this.subPage === 'editor') {
-        this.editorPage()
+        Stack({ alignContent: Alignment.Top }) {
+          this.editorPage()
+        }
+        .width('100%').height('100%')
+        .transition(Motion.page())
       }
       if (this.subPage === 'folderPicker') {
-        this.folderPickerPage()
+        Stack({ alignContent: Alignment.Top }) {
+          this.folderPickerPage()
+        }
+        .width('100%').height('100%')
+        .transition(Motion.page())
       }
       if (this.subPage === 'linked') {
-        this.linkedPage()
+        Stack({ alignContent: Alignment.Top }) {
+          this.linkedPage()
+        }
+        .width('100%').height('100%')
+        .transition(Motion.page())
       }
     }
     .width('100%').height('100%')
@@ -725,7 +880,7 @@ export struct NotesView {
           .width('100%').padding({ left: 10, right: 10 })
           .constraintSize({ minHeight: 44 })
           .backgroundColor('#FFFFFF').borderRadius(8)
-          .onClick((): void => { this.showCreateInMenu = !this.showCreateInMenu; })
+          .onClick((): void => { HapticService.tap(); this.showCreateInMenu = !this.showCreateInMenu; })
           if (this.showCreateInMenu) {
             Row({ space: 8 }) {
               TextInput({ text: this.newFolderInMenu, placeholder: '输入文件夹名称' })
@@ -777,6 +932,7 @@ export struct NotesView {
         }
         .width(40).height(40).justifyContent(FlexAlign.Center)
         .onClick((): void => {
+          HapticService.tap();
           this.pendingFolder = label;
           this.folderDialog.open();
         })
@@ -852,6 +1008,36 @@ export struct NotesView {
         if (this.editingId > 0) {
           Column({ space: 8 }) {
             Text(this.timeInfo()).fontSize(11).fontColor('#8C8C8C').width('100%')
+
+            // 加入桌面便签卡：便签页里唯一一处「往桌面送东西」的入口。
+            // 放在时间下方、动作按钮上方 —— 它不是内容操作，是「这条要不要留在桌面上」。
+            Row({ space: 10 }) {
+              LineIcon({
+                name: 'note',
+                color: this.isOnCard() ? '#3E7153' : '#9A9A9A',
+                iconSize: 18
+              })
+              Column({ space: 2 }) {
+                Text('桌面便签卡').fontSize(12).fontColor('#232323')
+                Text(this.isOnCard() ? '桌上正显示这一条' : '把这一条固定到桌面，抬眼就能看见')
+                  .fontSize(10).fontColor('#8C8C8C')
+                  .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+              }
+              .layoutWeight(1)
+              .alignItems(HorizontalAlign.Start)
+              Text(this.isOnCard() ? '已加入' : '加入桌面便签卡')
+                .fontSize(11)
+                .fontColor(this.isOnCard() ? '#2E5F43' : '#FFFFFF')
+                .padding({ left: 11, right: 11, top: 5, bottom: 5 })
+                .backgroundColor(this.isOnCard() ? '#E8F2EC' : '#5A9E72')
+                .borderRadius(14)
+            }
+            .width('100%').padding({ left: 10, right: 10, top: 8, bottom: 8 })
+            .backgroundColor('#F7F9F8').borderRadius(10)
+            .alignItems(VerticalAlign.Center)
+            .accessibilityRole(AccessibilityRoleType.BUTTON)
+            .accessibilityText(this.isOnCard() ? '从桌面便签卡移除' : '加入桌面便签卡')
+            .onClick((): void => { this.toggleCardPin(); })
 
             // 两个按钮分列左右：左边是主动作「喂给AI / 已记住」，右边是破坏性「删除便签」。
             // 之前都挤在左侧、只隔 10vp，误触概率高；现在用 SpaceBetween 拉开到整行两端，
@@ -1034,8 +1220,8 @@ export struct NotesView {
           }, (m: MemoryItem, index: number) => String(m.id ?? index) + '_' + m.content.length)
           if (this.linkedMemories.length === 0) {
             Text(this.linkedHadIds
-              ? '这条便签关联的记忆已被删除（可在「我的 → 我的记忆」里重新查看其它记忆）；如需重建，点「喂给AI」会重新抽取。'
-              : '这条便签还没有关联记忆。点编辑页里的「喂给AI」，就会抽成记忆并出现在「我的记忆」里。')
+              ? '这条便签关联的记忆已被删除（可在「我的 → AI 的记忆」里重新查看其它记忆）；如需重建，点「喂给AI」会重新抽取。'
+              : '这条便签还没有关联记忆。点编辑页里的「喂给AI」，就会抽成记忆并出现在「AI 的记忆」里。')
               .fontSize(13).fontColor('#B3B3B3').padding(24)
           }
         }
