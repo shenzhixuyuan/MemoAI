@@ -1,0 +1,45 @@
+{
+  "forms": [
+    {
+      "name": "noteCard",
+      "displayName": "$string:widget_note_name",
+      "description": "$string:widget_note_desc",
+      "src": "./ets/widget/pages/NoteCard.ets",
+      "uiSyntax": "arkts",
+      "isDynamic": true,
+      "transparencyEnabled": true,
+      "window": {
+        "designWidth": 720,
+        "autoDesignWidth": true
+      },
+      "colorMode": "light",
+      "isDefault": true,
+      "updateEnabled": true,
+      "updateDuration": 1,
+      "defaultDimension": "2*4",
+      "supportDimensions": [
+        "2*4"
+      ]
+    },
+    {
+      "name": "chipCard",
+      "displayName": "$string:widget_chip_name",
+      "description": "$string:widget_chip_desc",
+      "src": "./ets/widget/pages/ChipCard.ets",
+      "uiSyntax": "arkts",
+      "isDynamic": true,
+      "window": {
+        "designWidth": 720,
+        "autoDesignWidth": true
+      },
+      "colorMode": "light",
+      "isDefault": false,
+      "updateEnabled": true,
+      "updateDuration": 1,
+      "defaultDimension": "2*4",
+      "supportDimensions": [
+        "2*4"
+      ]
+    }
+  ]
+}

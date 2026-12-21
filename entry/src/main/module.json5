@@ -29,13 +29,43 @@
         ]
       }
     ],
+    "extensionAbilities": [
+      {
+        // 服务卡片（桌面小组件）。独立进程运行，只读应用写好的快照，不碰数据库
+        "name": "EntryFormAbility",
+        "srcEntry": "./ets/entryformability/EntryFormAbility.ets",
+        "label": "$string:form_label",
+        "description": "$string:form_desc",
+        "type": "form",
+        "exported": true,
+        "metadata": [
+          {
+            "name": "ohos.extension.form",
+            "resource": "$profile:form_config"
+          }
+        ]
+      }
+    ],
     "requestPermissions": [
       {
         "name": "ohos.permission.INTERNET"
       },
       {
+        // 触觉反馈（点按钮/拨开关时那一下极轻的「哒」）。不申请也能跑，只是没有震动
+        "name": "ohos.permission.VIBRATE"
+      },
+      {
         "name": "ohos.permission.MICROPHONE",
         "reason": "$string:mic_reason",
+        "usedScene": {
+          "abilities": ["EntryAbility"],
+          "when": "inuse"
+        }
+      },
+      {
+        // 只要模糊定位：快捷胶囊「今日天气」按城市粒度取天气，不需要精确到门牌
+        "name": "ohos.permission.APPROXIMATELY_LOCATION",
+        "reason": "$string:location_reason",
         "usedScene": {
           "abilities": ["EntryAbility"],
           "when": "inuse"

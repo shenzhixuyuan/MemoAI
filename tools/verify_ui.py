@@ -31,6 +31,11 @@ SIGN_JAR = r"D:/Software/HOKit/resources/assets/tools/sign/libs/hap-sign-tool.ja
 CERT_DIR = r"C:/Users/Kuibaba/AppData/Local/ho-kit/sign"
 P12 = r"D:/Software/HOKit/resources/assets/tools/sign/store/ho-kit.p12"
 BUNDLE = 'com.workbuddy.memorymate'
+# 用户手机的无线调试地址。IP 已在路由器里锁死（DHCP 绑定），不会变；
+# 端口每重开一次无线调试就换一个，所以只当兜底：连不上就是端口变了，去问用户，不要猜。
+DEVICE_IP = '192.168.0.108'
+DEVICE_PORT = '35751'
+DEVICE_FALLBACK = DEVICE_IP + ':' + DEVICE_PORT
 
 UNSIGNED = os.path.join(ROOT, 'entry/build/default/outputs/default/entry-default-unsigned.hap')
 SIGNED = os.path.join(ROOT, 'entry/build/default/outputs/default/entry-default-signed.hap')
@@ -58,6 +63,11 @@ def ensure_device():
     """无线调试会掉线：安装前先 tconn，目标为空时重新探测一次"""
     global TARGET
     if not TARGET:
+        TARGET = pick_target()
+    if not TARGET:
+        # 兜底连一次锁死的 IP + 上次的端口。端口失效时这里会失败、探测仍为空，
+        # 后面自然会报「找不到设备」—— 那就该去问用户要新端口了。
+        subprocess.run([HDC, 'tconn', DEVICE_FALLBACK], capture_output=True)
         TARGET = pick_target()
     if TARGET and ':' in TARGET:
         subprocess.run([HDC, 'tconn', TARGET], capture_output=True)
@@ -124,6 +134,11 @@ def main():
     print('=== 2/3 安装到真机（相对路径，hdc 不接受绝对路径）===')
     ensure_device()
     rc, out = run([HDC, 'app', 'install', '-r', REL_SIGNED])
+    if 'successfully' not in out.lower():
+        # 版本号被要求改回旧值时会撞上 9568263「install version downgrade」：
+        # 加 -d 允许降级覆盖（不清数据），否则只能卸载重装、用户数据全丢。
+        if 'downgrade' in out.lower():
+            rc, out = run([HDC, 'app', 'install', '-r', '-d', REL_SIGNED])
     if 'successfully' not in out.lower():
         # 无线调试常见掉线：重连后再试一次
         ensure_device()

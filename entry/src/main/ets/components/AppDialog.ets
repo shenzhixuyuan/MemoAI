@@ -9,7 +9,11 @@
  *
  * 系统 AlertDialog 的背景色、圆角、分割线全部由系统主题决定，无法自定义，
  * 因此这里用 CustomDialogController + customStyle 自行绘制卡片。
+ *
+ * 触觉：两个按钮各震一下。确认/取消都是有后果的操作，按下去没反馈时
+ * 用户会怀疑「是不是没点中」，尤其在弹窗刚出现的头几百毫秒。
  */
+import { HapticService } from '../service/HapticService';
 @CustomDialog
 export struct AppDialog {
   controller?: CustomDialogController;
@@ -25,7 +29,13 @@ export struct AppDialog {
     this.controller?.close();
   }
 
+  private cancel(): void {
+    HapticService.tap();
+    this.close();
+  }
+
   private confirm(): void {
+    HapticService.confirm();
     this.close();
     this.onConfirm();
   }
@@ -65,7 +75,7 @@ export struct AppDialog {
         .justifyContent(FlexAlign.Center)
         .accessibilityRole(AccessibilityRoleType.BUTTON)
         .accessibilityLevel('yes')
-        .onClick((): void => { this.close(); })
+        .onClick((): void => { this.cancel(); })
 
         Divider()
           .vertical(true)

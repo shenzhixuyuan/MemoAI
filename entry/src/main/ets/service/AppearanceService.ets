@@ -39,6 +39,13 @@ export interface AppearanceConfig {
   listView: string;          // card | compact
   immersiveStatus: boolean;
   bodyFont: string;          // 字体 familyName，'' 表示系统默认
+  /**
+   * 正文字体（界面文案）：'system' 默认（系统黑体，笔画饱满）/ 'thin' 原生（HarmonyOS Sans SC，笔画轻一档）。
+   * 2026-12-12 新增：用户觉得默认黑体正文偏粗，希望能像其他 App 那样细一点。
+   * 曾有一档 'serif'（思源宋体），真机上只在便签生效、对话页气泡不跟，已按用户要求撤掉；
+   * 旧配置里残留的 'serif' 会走不到任何分支，等同 'system'。
+   */
+  bodyFace: string;
   bodyFontSize: number;      // 13 ~ 30（fp）
   lineHeight: number;        // 1.2 ~ 2.4 倍（行高 = 字号 × 倍数）
   paragraphSpacing: number;  // 0 ~ 24（vp，段间距）
@@ -51,11 +58,19 @@ const DEFAULT: AppearanceConfig = {
   listView: 'card',
   immersiveStatus: false,
   bodyFont: '',
+  bodyFace: 'system',
   bodyFontSize: 17,
   lineHeight: 1.6,
   paragraphSpacing: 10,
   bodyWidth: 75
 };
+
+/**
+ * 「原生」档的族名。同一份 /system/fonts/HarmonyOS_Sans_SC.ttf 静态字面：
+ * 真机实测它的笔画只有系统默认字的一半多（同一「好」字 68px 字宽，笔画中位 5px vs 9px），
+ * 和微博/小红书这类 App 的正文观感接近。想「不压眼」就选它。
+ */
+export const FACE_THIN: string = 'HarmonyOS Sans SC';
 
 /**
  * 「我的」设置页的字号缩放系数（模块级，供 uiFont() 读取）。
@@ -146,8 +161,21 @@ export class AppearanceService {
   }
 
   /** 正文字体族：未导入自定义字体时用系统默认 */
+  /**
+   * 正文用哪套字体。
+   * 「正文字体」选了「原生」时优先用它；
+   * 否则「全局字体」里导入的自定义字体；没单独设置时跟随「界面字体」，最后才回系统默认。
+   * 这样只换一个字体设置，全站（标题 + 列表 + 正文）都是同一套字，
+   * 不会出现「换了字体只有标题变、正文还是旧字」的割裂感。
+   */
   static bodyFamily(c: AppearanceConfig): string {
-    return c.bodyFont.length > 0 ? c.bodyFont : 'HarmonyOS Sans SC';
+    if (c.bodyFace === 'thin') {
+      return FACE_THIN;
+    }
+    if (c.bodyFont.length > 0) {
+      return c.bodyFont;
+    }
+    return c.interfaceFont;
   }
 
   static async get(): Promise<AppearanceConfig> {
@@ -184,6 +212,7 @@ export class AppearanceService {
       listView: await s.get('listView', DEFAULT.listView) as string,
       immersiveStatus: await s.get('immersiveStatus', DEFAULT.immersiveStatus) as boolean,
       bodyFont: await s.get('bodyFont', DEFAULT.bodyFont) as string,
+      bodyFace: await s.get('bodyFace', DEFAULT.bodyFace) as string,
       bodyFontSize: fontSize,
       lineHeight: AppearanceService.clampLineHeight(lineHeight),
       paragraphSpacing: AppearanceService.clampParagraph(para),
@@ -203,6 +232,7 @@ export class AppearanceService {
     await s.put('listView', config.listView);
     await s.put('immersiveStatus', config.immersiveStatus);
     await s.put('bodyFont', config.bodyFont);
+    await s.put('bodyFace', config.bodyFace);
     await s.put('bodyFontSize', config.bodyFontSize);
     await s.put('lineHeight', config.lineHeight);
     await s.put('paragraphSpacingVp', config.paragraphSpacing);

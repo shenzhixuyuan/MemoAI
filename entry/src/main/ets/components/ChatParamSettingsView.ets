@@ -1,9 +1,12 @@
 import {
   ChatParamService, THINKING_LEVELS, ThinkingLevel, levelIndexOf,
-  temperatureHint, roundTemp, effortFor, TEMP_MIN, TEMP_MAX, EXTRACT_TEMPERATURE
+  temperatureHint, roundTemp, effortFor, TEMP_MIN, TEMP_MAX
 } from '../service/ChatParamService';
 import { uiFont } from '../service/AppearanceService';
 import { ModelCapability } from '../service/ModelCapability';
+import { HapticService } from '../service/HapticService';
+import {
+  SettingsDivider, SETTING_ROW_PAD_V, SETTING_ROW_MIN_H, SETTING_CARD_PAD_V, SETTING_CARD_GAP } from './SettingsKit';
 
 /**
  * 一档「思考强度」。必须是独立 @Component：
@@ -11,6 +14,7 @@ import { ModelCapability } from '../service/ModelCapability';
  */
 @Component
 struct LevelRow {
+  @StorageLink('interfaceFont') interfaceFont: string = '';
   @Prop name: string = '';
   @Prop badge: string = '';
   @Prop summary: string = '';
@@ -46,10 +50,10 @@ struct LevelRow {
       .border({ width: 1.5, color: this.selected ? '#10B981' : '#D6DBD8' })
     }
     .width('100%')
-    .constraintSize({ minHeight: 44 })
-    .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+    .constraintSize({ minHeight: SETTING_ROW_MIN_H })
+    .padding({ left: 16, right: 16, top: SETTING_ROW_PAD_V, bottom: SETTING_ROW_PAD_V })
     .alignItems(VerticalAlign.Center)
-    .onClick((): void => { this.onTap(); })
+    .onClick((): void => { HapticService.tap(); this.onTap(); })
   }
 }
 
@@ -59,6 +63,7 @@ struct LevelRow {
  */
 @Component
 export struct ChatParamSettingsView {
+  @StorageLink('interfaceFont') interfaceFont: string = '';
   @State temperature: number = 0.7;
   /** 当前模型名 + 它到底吃不吃 temperature：换成推理模型要让用户看见「这档不生效」 */
   @State modelName: string = '';
@@ -96,11 +101,11 @@ export struct ChatParamSettingsView {
 
   build() {
     Stack({ alignContent: Alignment.Top }) {
-      Column({ space: 12 }) {
+      Column({ space: SETTING_CARD_GAP }) {
         // ---------- 思考强度 ----------
         Column({ space: 0 }) {
           Row({ space: 6 }) {
-            Text('思考强度').fontSize(uiFont(13)).fontWeight(FontWeight.Medium).fontColor('#232323')
+            Text('思考强度').fontSize(uiFont(13)).fontWeight(FontWeight.Medium).fontColor('#232323').fontFamily(this.interfaceFont)
             Text(this.tempSupported ? '温度档位' : '推理档位')
               .fontSize(uiFont(11)).fontColor('#8C8C8C')
               .padding({ left: 6, right: 6, top: 1, bottom: 1 })
@@ -108,7 +113,7 @@ export struct ChatParamSettingsView {
             Blank()
             Text('当前：' + this.levelName()).fontSize(uiFont(11)).fontColor('#8C8C8C')
           }
-          .width('100%').padding({ left: 16, right: 16, top: 12, bottom: 2 })
+          .width('100%').padding({ left: 16, right: 16, top: SETTING_ROW_PAD_V, bottom: 4 })
           .alignItems(VerticalAlign.Center)
 
           Text(this.tempSupported
@@ -129,14 +134,14 @@ export struct ChatParamSettingsView {
                 onTap: (): void => { this.pickLevel(index); }
               })
               if (index < THINKING_LEVELS.length - 1) {
-                Divider().color('#F2F4F3').strokeWidth(0.5).margin({ left: 16, right: 16 })
+                SettingsDivider()
               }
             }
             .width('100%')
           }, (level: ThinkingLevel, index: number) =>
             level.name + '_' + String(levelIndexOf(this.temperature) === index))
         }
-        .width('100%').padding({ bottom: 6 })
+        .width('100%').padding({ top: SETTING_CARD_PAD_V, bottom: SETTING_CARD_PAD_V })
         .backgroundColor('#FFFFFF').borderRadius(16)
         .shadow({ radius: 16, color: '#0A000000', offsetY: 4 })
 
@@ -145,10 +150,10 @@ export struct ChatParamSettingsView {
         Column({ space: 10 }) {
           Row({ space: 8 }) {
             Text(this.tempSupported ? '温度 temperature' : '推理强度 reasoning_effort')
-              .fontSize(uiFont(13)).fontWeight(FontWeight.Medium).fontColor('#232323')
+              .fontSize(uiFont(13)).fontWeight(FontWeight.Medium).fontColor('#232323').fontFamily(this.interfaceFont)
             Blank()
             Text(this.tempSupported ? this.temperature.toFixed(1) : effortFor(this.temperature))
-              .fontSize(uiFont(15)).fontWeight(FontWeight.Medium).fontColor('#059669')
+              .fontSize(uiFont(15)).fontWeight(FontWeight.Medium).fontColor('#059669').fontFamily(this.interfaceFont)
           }
           .width('100%').alignItems(VerticalAlign.Center)
 
@@ -211,14 +216,6 @@ export struct ChatParamSettingsView {
         .width('100%').padding(16)
         .backgroundColor('#FFFFFF').borderRadius(16)
         .shadow({ radius: 16, color: '#0A000000', offsetY: 4 })
-
-        Text(this.tempSupported
-          ? '温度只影响对话回答。从便签或「记住…」抽取记忆时固定用 ' + EXTRACT_TEMPERATURE.toFixed(1) +
-            '，保证抽出来的是稳定事实，不受这里影响。改完立刻对下一句对话生效，无需重启。'
-          : '档位只影响对话回答。抽取记忆固定走最低档（reasoning_effort=low），保证抽出来的是稳定事实。' +
-            '改完立刻对下一句对话生效，无需重启。')
-          .fontSize(uiFont(11)).fontColor('#B3B3B3').lineHeight(uiFont(17))
-          .width('100%').padding({ top: 2, left: 4, right: 4 })
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
